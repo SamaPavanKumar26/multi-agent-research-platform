@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import AgentGraph from "@/components/AgentGraph";
 import DotText from "@/components/DotText";
+import LightRibbons from "@/components/LightRibbons";
 import ParticleBackground from "@/components/ParticleBackground";
 import ReportViewer from "@/components/ReportViewer";
 import type { AgentId, AgentNodeState, RunRecord } from "@/types/run";
@@ -365,6 +366,21 @@ export default function HomePage() {
     startReplay(activeRun, sessionId);
   };
 
+  const latestCompletedRun = runs.find((r) => r.status === "completed") || null;
+
+  const handleWatchDemo = async () => {
+    if (!latestCompletedRun) return;
+    sessionRef.current += 1;
+    const sessionId = sessionRef.current;
+    cancelTimers();
+    setIsReplaying(false);
+    setRetryActive(false);
+    setReportMarkdown(null);
+    setErrorMsg(null);
+    document.getElementById("pipeline")?.scrollIntoView({ behavior: "smooth" });
+    await pollRun(latestCompletedRun.run_id, sessionId, true);
+  };
+
   const highlightedNav = hoveredNav ?? activeNav;
   const navIndex = NAV_ITEMS.findIndex((item) => item.id === highlightedNav);
 
@@ -373,6 +389,8 @@ export default function HomePage() {
       <div className="aurora-fixed-layer" aria-hidden="true">
         <ParticleBackground />
       </div>
+      <div className="aurora-blue-tint" aria-hidden="true" />
+      <div className="page-dark-overlay" aria-hidden="true" />
 
       <nav className={`floating-nav ${isScrolled ? "scrolled" : ""}`}>
         <div className="nav-left">
@@ -431,21 +449,57 @@ export default function HomePage() {
         </div>
       </nav>
 
-      <div className="aurora-scroll-overlay">
+      <div className="page-root">
         <section className="hero-section">
+          <div className="hero-ribbons" aria-hidden="true">
+            <LightRibbons />
+          </div>
+          <div className="hero-left-fade" aria-hidden="true" />
           <div className="hero-inner">
             <div className="hero-content">
+              <div className="hero-pill">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#7cb4ff"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
+                </svg>
+                <span>AI Research Platform</span>
+              </div>
               <h1 className="hero-title">
                 Seven agents.
                 <br />
-                One research report.
+                One <span className="hero-title-gradient">research</span> report.
               </h1>
               <p className="hero-subtitle">
                 Upload a dataset, ask a question, watch it work.
               </p>
-              <a href="#workspace" className="hero-button">
-                Start a run
-              </a>
+              <div className="hero-actions">
+                <a href="#workspace" className="hero-button">
+                  <span>Start a run</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+                <button
+                  type="button"
+                  className="demo-button"
+                  disabled={!latestCompletedRun}
+                  onClick={handleWatchDemo}
+                >
+                  <span className="demo-play-circle" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 4 20 12 6 20 6 4" />
+                    </svg>
+                  </span>
+                  <span>Watch demo</span>
+                </button>
+              </div>
             </div>
           </div>
           <div className="hero-dottext" aria-hidden="true">
