@@ -1,50 +1,14 @@
-const RIBBONS = [
-  { d: "M1800 70 C1500 250 1340 510 1010 615 C760 695 600 780 380 790", width: 46 },
-  { d: "M1800 350 C1560 380 1360 555 1010 615", width: 34 },
-];
-
 export default function LightRibbons() {
   return (
     <svg
-      viewBox="0 0 1800 1012"
-      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: "#030716" }}
+      viewBox="0 0 1440 810"
+      preserveAspectRatio="none"
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}
     >
-      <style>{`
-        .lr-flow { stroke-dasharray: 18 82; animation: lr-move 9s linear infinite; }
-        @keyframes lr-move { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-        @media (prefers-reduced-motion: reduce) { .lr-flow { animation: none; opacity: 0; } }
-      `}</style>
-      <defs>
-        <linearGradient id="lr-colour" gradientUnits="userSpaceOnUse" x1="0" y1="900" x2="1800" y2="100">
-          <stop offset="0" stopColor="#1d3a8a" />
-          <stop offset="0.45" stopColor="#7c7cf0" />
-          <stop offset="0.68" stopColor="#8fd3ff" />
-          <stop offset="1" stopColor="#4a7fe0" />
-        </linearGradient>
-        <filter id="lr-wide" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2200" height="1412">
-          <feGaussianBlur stdDeviation="42" />
-        </filter>
-        <filter id="lr-soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2200" height="1412">
-          <feGaussianBlur stdDeviation="9" />
-        </filter>
-      </defs>
-      {RIBBONS.map((r, i) => (
-        <g key={r.d} fill="none" stroke="url(#lr-colour)" strokeLinecap="round">
-          <path d={r.d} strokeWidth={r.width * 2.6} opacity="0.45" filter="url(#lr-wide)" />
-          <path d={r.d} strokeWidth={r.width * 0.6} opacity="0.8" filter="url(#lr-soft)" />
-          <path d={r.d} strokeWidth="2" opacity="0.9" />
-          <path
-            d={r.d}
-            className="lr-flow"
-            pathLength={100}
-            stroke="#e6f4ff"
-            strokeWidth="2.5"
-            style={{ animationDelay: `${i * -3}s` }}
-          />
-        </g>
-      ))}
+      <defs><linearGradient id="rbUp" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1440" y2="0"><stop offset="0.2" stopColor="#3b5bdb" stopOpacity="0"/><stop offset="0.5" stopColor="#5b9cf0" stopOpacity="0.8"/><stop offset="0.72" stopColor="#cfeaff" stopOpacity="1"/><stop offset="1" stopColor="#7cb4ff" stopOpacity="0.8"/></linearGradient><linearGradient id="rbMid" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1440" y2="0"><stop offset="0.5" stopColor="#7cb4ff" stopOpacity="0"/><stop offset="0.72" stopColor="#a78bfa" stopOpacity="0.9"/><stop offset="0.9" stopColor="#e3e9ff" stopOpacity="1"/><stop offset="1" stopColor="#9ec5ff" stopOpacity="0.9"/></linearGradient><linearGradient id="rbLow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1440" y2="0"><stop offset="0" stopColor="#4f6bed" stopOpacity="0.7"/><stop offset="0.3" stopColor="#7c7cf0" stopOpacity="0.9"/><stop offset="0.65" stopColor="#8fb4ff" stopOpacity="0.8"/><stop offset="0.85" stopColor="#6d7ff0" stopOpacity="0.5"/><stop offset="1" stopColor="#6d7ff0" stopOpacity="0"/></linearGradient><filter id="b40" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1840" height="1210"><feGaussianBlur stdDeviation="40"/></filter><filter id="b14" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1840" height="1210"><feGaussianBlur stdDeviation="14"/></filter><filter id="b4" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1840" height="1210"><feGaussianBlur stdDeviation="4"/></filter></defs><path d="M720 515C900 490 970 450 1090 345C1210 240 1310 130 1460 48L1460 288C1300 312 1180 345 1060 405C960 455 880 490 720 515Z" fill="url(#rbMid)" opacity="0.3" filter="url(#b14)"/><path d="M300 640C470 610 540 540 720 515C900 490 970 450 1090 345C1210 240 1310 130 1460 48" fill="none" stroke="url(#rbUp)" strokeWidth="90" strokeLinecap="round" opacity="0.45" filter="url(#b40)"/><path d="M300 640C470 610 540 540 720 515C900 490 970 450 1090 345C1210 240 1310 130 1460 48" fill="none" stroke="url(#rbUp)" strokeWidth="24" strokeLinecap="round" opacity="0.75" filter="url(#b14)"/><path d="M300 640C470 610 540 540 720 515C900 490 970 450 1090 345C1210 240 1310 130 1460 48" fill="none" stroke="url(#rbUp)" strokeWidth="5" strokeLinecap="round" opacity="1" filter="url(#b4)"/><path d="M300 640C470 610 540 540 720 515C900 490 970 450 1090 345C1210 240 1310 130 1460 48" fill="none" stroke="url(#rbUp)" strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/><path d="M720 515C880 490 960 455 1060 405C1180 345 1300 312 1460 288" fill="none" stroke="url(#rbMid)" strokeWidth="81.0" strokeLinecap="round" opacity="0.45" filter="url(#b40)"/><path d="M720 515C880 490 960 455 1060 405C1180 345 1300 312 1460 288" fill="none" stroke="url(#rbMid)" strokeWidth="21.6" strokeLinecap="round" opacity="0.75" filter="url(#b14)"/><path d="M720 515C880 490 960 455 1060 405C1180 345 1300 312 1460 288" fill="none" stroke="url(#rbMid)" strokeWidth="4.5" strokeLinecap="round" opacity="1" filter="url(#b4)"/><path d="M720 515C880 490 960 455 1060 405C1180 345 1300 312 1460 288" fill="none" stroke="url(#rbMid)" strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/><path d="M-20 390C90 540 250 640 450 690C600 725 720 718 900 718L1460 718" fill="none" stroke="url(#rbLow)" strokeWidth="49.50000000000001" strokeLinecap="round" opacity="0.45" filter="url(#b40)"/><path d="M-20 390C90 540 250 640 450 690C600 725 720 718 900 718L1460 718" fill="none" stroke="url(#rbLow)" strokeWidth="13.200000000000001" strokeLinecap="round" opacity="0.75" filter="url(#b14)"/><path d="M-20 390C90 540 250 640 450 690C600 725 720 718 900 718L1460 718" fill="none" stroke="url(#rbLow)" strokeWidth="2.75" strokeLinecap="round" opacity="1" filter="url(#b4)"/><path d="M-20 390C90 540 250 640 450 690C600 725 720 718 900 718L1460 718" fill="none" stroke="url(#rbLow)" strokeWidth="1.6" strokeLinecap="round" opacity="0.9"/><ellipse cx="932" cy="718" rx="120" ry="9" fill="#7cb4ff" opacity="0.7" filter="url(#b14)"/><ellipse cx="932" cy="718" rx="70" ry="1.6" fill="#ffffff" filter="url(#b4)"/>
     </svg>
   );
 }
+
+export { LightRibbons };

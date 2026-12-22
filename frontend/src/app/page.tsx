@@ -19,12 +19,6 @@ const AGENT_ORDER: AgentId[] = [
   "report",
 ];
 
-const NAV_ITEMS = [
-  { id: "pipeline", label: "Pipeline", href: "#pipeline" },
-  { id: "run-form", label: "New run", href: "#run-form" },
-  { id: "report-panel", label: "Report", href: "#report-panel" },
-] as const;
-
 const REPLAY_INTERVAL_MS = 700;
 const POLL_INTERVAL_MS = 1000;
 
@@ -105,10 +99,7 @@ export default function HomePage() {
   const [replayTotal, setReplayTotal] = useState(0);
   const [retryActive, setRetryActive] = useState(false);
 
-  const [isScrolled, setIsScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState<string | null>(null);
-  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,35 +240,7 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchRunsList();
-    const updateScrollAndNav = () => {
-      setIsScrolled(window.scrollY > 40);
-
-      const heroEl = document.querySelector(".hero-section");
-      if (heroEl) {
-        const heroRect = heroEl.getBoundingClientRect();
-        if (heroRect.bottom > window.innerHeight * 0.45) {
-          setActiveNav(null);
-          return;
-        }
-      }
-
-      const probeY = window.innerHeight * 0.35;
-      let matched: string | null = null;
-      for (const item of NAV_ITEMS) {
-        const el = document.getElementById(item.id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= probeY && rect.bottom >= 80) {
-          matched = item.id;
-        }
-      }
-      setActiveNav(matched);
-    };
-
-    updateScrollAndNav();
-    window.addEventListener("scroll", updateScrollAndNav, { passive: true });
     return () => {
-      window.removeEventListener("scroll", updateScrollAndNav);
       sessionRef.current += 1;
       cancelTimers();
     };
@@ -381,9 +344,6 @@ export default function HomePage() {
     await pollRun(latestCompletedRun.run_id, sessionId, true);
   };
 
-  const highlightedNav = hoveredNav ?? activeNav;
-  const navIndex = NAV_ITEMS.findIndex((item) => item.id === highlightedNav);
-
   return (
     <>
       <div className="aurora-fixed-layer" aria-hidden="true">
@@ -392,62 +352,13 @@ export default function HomePage() {
       <div className="aurora-blue-tint" aria-hidden="true" />
       <div className="page-dark-overlay" aria-hidden="true" />
 
-      <nav className={`floating-nav ${isScrolled ? "scrolled" : ""}`}>
-        <div className="nav-left">
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="9" stroke="#a9bde8" strokeWidth="1.8" />
-            <circle cx="12" cy="12" r="3" fill="#8fd3e0" />
-          </svg>
-          <span className="nav-brand">Research Lab</span>
-        </div>
-
-        <div
-          className="nav-links"
-          onMouseLeave={() => setHoveredNav(null)}
-        >
-          <span
-            className="nav-slider"
-            style={{
-              opacity: navIndex >= 0 ? 1 : 0,
-              transform: `translateX(${Math.max(0, navIndex) * 100}%)`,
-            }}
-            aria-hidden="true"
-          />
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className={`nav-link ${highlightedNav === item.id ? "active" : ""}`}
-              onMouseEnter={() => setHoveredNav(item.id)}
-              onClick={() => setActiveNav(item.id)}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-
-        <div className="nav-right">
-          <span className="status-inline">
-            <span
-              className={`status-dot dot-${activeRun ? activeRun.status : "waiting"}`}
-            />
-            <span>{activeRun ? activeRun.status : "idle"}</span>
-          </span>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setDrawerOpen(true)}
-          >
-            History
-          </button>
-        </div>
-      </nav>
+      <button
+        type="button"
+        className="history-pill-btn"
+        onClick={() => setDrawerOpen(true)}
+      >
+        History
+      </button>
 
       <div className="page-root">
         <section className="hero-section">
@@ -648,9 +559,8 @@ export default function HomePage() {
               <li key={r.run_id}>
                 <button
                   type="button"
-                  className={`run-item ${
-                    activeRun?.run_id === r.run_id ? "active" : ""
-                  }`}
+                  className={`run-item ${activeRun?.run_id === r.run_id ? "active" : ""
+                    }`}
                   onClick={() => handleSelectRun(r.run_id)}
                 >
                   <div className="run-item-top">
