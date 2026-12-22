@@ -91,16 +91,16 @@ const AGENTS: AgentMeta[] = [
 
 const STATE_DOT_COLOR: Record<AgentNodeState, string> = {
   waiting: "#8a8f98",
-  running: "#7aa2f7",
+  running: "#a9bde8",
   done: "#4ade80",
   failed: "#f87171",
 };
 
 const STATE_BORDER_COLOR: Record<AgentNodeState, string> = {
-  waiting: "#23262b",
-  running: "#7aa2f7",
-  done: "#2d4a36",
-  failed: "#5c2626",
+  waiting: "rgba(255, 255, 255, 0.08)",
+  running: "#a9bde8",
+  done: "rgba(74, 222, 128, 0.45)",
+  failed: "rgba(248, 113, 113, 0.55)",
 };
 
 const HIDDEN_HANDLE_STYLE: React.CSSProperties = {
@@ -133,9 +133,11 @@ function AgentCardNode({ data }: NodeProps<Node<AgentNodeData>>) {
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
         padding: "8px 12px",
-        borderRadius: 8,
+        borderRadius: 16,
         border: `1px solid ${borderColor}`,
-        background: "#111316",
+        background: "rgba(16, 15, 24, 0.6)",
+        backdropFilter: "blur(20px)",
+        WebkitBackdropFilter: "blur(20px)",
         color: "#e8e9eb",
         display: "flex",
         flexDirection: "column",
@@ -228,7 +230,7 @@ function AgentGraphInner({
 
   useEffect(() => {
     if (nodesInitialized) {
-      flowInstanceRef.current?.fitView({ padding: 0.12 });
+      flowInstanceRef.current?.fitView({ padding: 0.18 });
     }
   }, [nodesInitialized]);
 
@@ -236,7 +238,7 @@ function AgentGraphInner({
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      flowInstanceRef.current?.fitView({ padding: 0.12 });
+      flowInstanceRef.current?.fitView({ padding: 0.18 });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -270,7 +272,7 @@ function AgentGraphInner({
       target: AgentId
     ): Edge => {
       const isAnimated = agentStates[target] === "running";
-      const stroke = isAnimated ? "#7aa2f7" : "#3a3f47";
+      const stroke = isAnimated ? "#a9bde8" : "rgba(255, 255, 255, 0.2)";
       return {
         id,
         source,
@@ -299,21 +301,21 @@ function AgentGraphInner({
         animated: retryActive,
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: retryActive ? "#7aa2f7" : "#3a3f47",
+          color: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.2)",
         },
         style: {
-          stroke: retryActive ? "#7aa2f7" : "#3a3f47",
+          stroke: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.2)",
           strokeWidth: retryActive ? 2 : 1.5,
           strokeDasharray: "5 4",
         },
         labelBgStyle: {
-          fill: "#0a0b0d",
-          fillOpacity: 0.95,
+          fill: "#0b0a10",
+          fillOpacity: 0.85,
         },
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 4,
         labelStyle: {
-          fill: retryActive ? "#7aa2f7" : "#8a8f98",
+          fill: retryActive ? "#a9bde8" : "#9aa4b8",
           fontWeight: 500,
           fontSize: 13,
         },
@@ -357,11 +359,11 @@ function AgentGraphInner({
         className="agent-graph-wrapper"
         style={{
           width: "100%",
-          height: 312,
-          borderRadius: 8,
+          height: 328,
+          borderRadius: 16,
           overflow: "hidden",
-          backgroundColor: "#0a0b0d",
-          border: "1px solid #23262b",
+          backgroundColor: "transparent",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
         }}
       >
         <ReactFlow
@@ -370,10 +372,10 @@ function AgentGraphInner({
           nodeTypes={NODE_TYPES}
           onInit={(instance) => {
             flowInstanceRef.current = instance;
-            instance.fitView({ padding: 0.12 });
+            instance.fitView({ padding: 0.18 });
           }}
           fitView
-          fitViewOptions={{ padding: 0.12 }}
+          fitViewOptions={{ padding: 0.18 }}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
@@ -382,10 +384,10 @@ function AgentGraphInner({
           zoomOnPinch={false}
           zoomOnDoubleClick={false}
           preventScrolling={false}
-          style={{ backgroundColor: "#0a0b0d" }}
+          style={{ backgroundColor: "transparent" }}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={24} size={1} color="#1e2228" />
+          <Background gap={24} size={1} color="rgba(255, 255, 255, 0.08)" />
         </ReactFlow>
       </div>
     </div>

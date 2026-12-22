@@ -323,29 +323,30 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="hero-section">
-        <div className="hero-bg" aria-hidden="true">
-          <ParticleBackground />
-        </div>
-        <div className="hero-inner">
-          <div className="hero-content">
-            <h1 className="hero-title">
-              Seven agents.
-              <br />
-              One research report.
-            </h1>
-            <p className="hero-subtitle">
-              Upload a dataset, ask a question, watch it work.
-            </p>
-            <a href="#run-form" className="hero-button">
-              Start a run
-            </a>
+      <div className="aurora-fixed-layer" aria-hidden="true">
+        <ParticleBackground />
+      </div>
+      <div className="aurora-scroll-overlay">
+        <section className="hero-section">
+          <div className="hero-inner">
+            <div className="hero-content">
+              <h1 className="hero-title">
+                Seven agents.
+                <br />
+                One research report.
+              </h1>
+              <p className="hero-subtitle">
+                Upload a dataset, ask a question, watch it work.
+              </p>
+              <a href="#workspace" className="hero-button">
+                Start a run
+              </a>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="app-shell">
-        <header className="topbar">
+        <div id="workspace" className="app-shell">
+          <header className="topbar">
           <div className="topbar-inner">
             <h2 className="brand-title">Multi-Agent Research Platform</h2>
             {activeRun ? (
@@ -475,6 +476,7 @@ export default function HomePage() {
           />
             </main>
           </div>
+        </div>
         </div>
       </div>
     </>
