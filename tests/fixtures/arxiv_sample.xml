@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">ArXiv Query: test</title>
+  <entry>
+    <id>https://arxiv.org/abs/2401.00001v1</id>
+    <published>2024-01-15T12:00:00Z</published>
+    <title>Online Controlled Experiments for Revenue Optimization</title>
+    <summary>We analyze randomized A/B tests measuring conversion and revenue per user.</summary>
+    <author><name>Alice Smith</name></author>
+    <author><name>Bob Jones</name></author>
+  </entry>
+  <entry>
+    <id>https://arxiv.org/abs/2311.00002v1</id>
+    <published>2023-11-02T09:30:00Z</published>
+    <title>Sequential Testing in Digital Marketing</title>
+    <summary>Methods for controlling false positives in multi-variant experiments.</summary>
+    <author><name>Carol Lee</name></author>
+  </entry>
+  <entry>
+    <id>https://arxiv.org/abs/2205.00003v1</id>
+    <published>2022-05-10T08:00:00Z</published>
+    <title>Welch t-test Under Heteroscedasticity</title>
+    <summary>Empirical power and type I error rates for unequal variances.</summary>
+    <author><name>David Kim</name></author>
+  </entry>
+  <entry>
+    <id>https://arxiv.org/abs/2108.00004v1</id>
+    <published>2021-08-20T14:00:00Z</published>
+    <title>Holm-Bonferroni Adjustments in Exploratory Analysis</title>
+    <summary>Controlling family-wise error rate across multiple hypotheses.</summary>
+    <author><name>Eva Chen</name></author>
+  </entry>
+  <entry>
+    <id>https://arxiv.org/abs/2003.00005v1</id>
+    <published>2020-03-01T10:00:00Z</published>
+    <title>Page Latency and User Conversion</title>
+    <summary>Quantifying the impact of page load time on e-commerce revenue.</summary>
+    <author><name>Frank Patel</name></author>
+  </entry>
+  <entry>
+    <id>https://arxiv.org/abs/1901.00006v1</id>
+    <published>2019-01-01T00:00:00Z</published>
+    <title>Sixth Paper That Should Be Truncated</title>
+    <summary>Should not appear when max_results is 5.</summary>
+    <author><name>Grace Hopper</name></author>
+  </entry>
+</feed>

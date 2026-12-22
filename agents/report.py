@@ -208,9 +208,35 @@ def report_node(state: ResearchState) -> dict[str, Any]:
             "## 1. Research Plan (Research Lead)",
             f"- **Objective:** {lead.get('objective', '')}",
             "",
-            "## 2. Literature Review (Placeholder)",
-            f"> **[{lit.get('status', 'placeholder').upper()}]** {lit.get('summary', '')}",
-            f"- **Citations count:** {len(lit.get('citations', []))}",
+            "## 2. Literature Review (arXiv API)",
+            f"- **Search Query:** `{lit.get('query', 'N/A')}` (cached: {lit.get('cached', False)})",
+            f"- **Status:** `{lit.get('status', 'unavailable')}` — {lit.get('summary', '')}",
+            f"- **Papers Retrieved:** {len(lit.get('papers', []))}",
+        ]
+    )
+
+    papers = lit.get("papers", [])
+    if papers:
+        lines.extend(
+            [
+                "",
+                "> **Disclaimer:** Papers below were retrieved automatically from arXiv and are labelled **possibly related** (relevance not verified). They are **not** claimed to support the statistical findings.",
+            ]
+        )
+        for idx, paper in enumerate(papers, start=1):
+            authors_str = ", ".join(paper.get("authors", [])) or "Unknown"
+            lines.extend(
+                [
+                    "",
+                    f"### {idx}. [{paper.get('label', 'possibly related')}] {paper.get('title', 'Untitled')}",
+                    f"- **Authors:** {authors_str}",
+                    f"- **Year:** {paper.get('year', 'N/A')} | **URL:** {paper.get('url', 'N/A')}",
+                    f"- **Abstract:** {paper.get('abstract', '')}",
+                ]
+            )
+
+    lines.extend(
+        [
             "",
             "## 3. Dataset Profile (Data Agent)",
             f"- **Rows:** {profile.get('n_rows', 'N/A')} | **Columns:** {profile.get('n_columns', 'N/A')}",

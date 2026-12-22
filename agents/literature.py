@@ -1,24 +1,29 @@
-"""Literature agent: returns an empty, clearly labelled placeholder (no invented citations)."""
+"""Literature agent: searches arXiv API (no key needed) with offline fallback."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from arxiv_client import search_arxiv
 from state import ResearchState
 
 
 def literature_node(state: ResearchState) -> dict[str, Any]:
-    """Return an empty placeholder for literature review with zero invented citations."""
+    """Query arXiv for up to 5 possibly related papers without inventing citations."""
+    topic = state.get("literature_topic")
+    search_input = topic or state["question"]
+    result = search_arxiv(search_input, max_results=5, is_topic=bool(topic))
+
     log = list(state.get("execution_log", []))
     log.append("literature")
     return {
         "literature_summary": {
-            "status": "placeholder",
-            "citations": [],
-            "summary": (
-                "PLACEHOLDER: Literature search is not connected in Step 1. "
-                "No external papers were queried and no citations were generated."
-            ),
+            "status": result["status"],
+            "query": result["query"],
+            "cached": result["cached"],
+            "papers": result["papers"],
+            "citations": result["papers"],
+            "summary": result["note"],
         },
         "execution_log": log,
     }

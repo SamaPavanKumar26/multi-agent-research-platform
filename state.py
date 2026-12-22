@@ -9,6 +9,7 @@ class ResearchState(TypedDict, total=False):
     """Single typed shared state passed across all LangGraph nodes."""
 
     question: str
+    literature_topic: str | None
     data_path: str
     output_path: str
     provider_name: str

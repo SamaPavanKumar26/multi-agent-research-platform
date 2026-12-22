@@ -68,11 +68,13 @@ def run_research_pipeline(
     output_path: str = "report.md",
     provider_name: str = "mock",
     max_retries: int = 2,
+    literature_topic: str | None = None,
 ) -> ResearchState:
     """Execute the full research workflow and return final state."""
     app = build_graph()
     initial_state: ResearchState = {
         "question": question,
+        "literature_topic": literature_topic,
         "data_path": data_path,
         "output_path": output_path,
         "provider_name": provider_name,

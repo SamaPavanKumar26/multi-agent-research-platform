@@ -8,7 +8,23 @@ import pandas as pd
 import pytest
 
 from agents.hypothesis import validate_hypotheses_columns
+from arxiv_client import search_arxiv
 from main import main
+
+FIXTURE_XML = (Path(__file__).parent / "fixtures" / "arxiv_sample.xml").read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def mock_arxiv_for_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "agents.literature.search_arxiv",
+        lambda q, **kw: search_arxiv(
+            q,
+            cache_dir=tmp_path / "arxiv_cache",
+            min_interval_sec=0,
+            fetch_fn=lambda u, t: FIXTURE_XML,
+        ),
+    )
 
 
 def test_cli_generates_report_on_sample_study(tmp_path: Path) -> None:
@@ -26,8 +42,9 @@ def test_cli_generates_report_on_sample_study(tmp_path: Path) -> None:
     assert exit_code == 0
     content = report_path.read_text(encoding="utf-8")
     assert "# Multi-Agent Research Report" in content
-    assert "[PLACEHOLDER]" in content
-    assert "Citations count:** 0" in content
+    assert "## 2. Literature Review (arXiv API)" in content
+    assert "possibly related" in content
+    assert "Papers Retrieved:** 5" in content
     assert "Welch's t-test" in content
     assert "Holm-adjusted p" in content
     assert "0.0000" not in content

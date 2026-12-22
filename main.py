@@ -32,6 +32,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="mock",
         help="LLM provider name (default: mock, offline with no API keys).",
     )
+    parser.add_argument(
+        "--topic",
+        default=None,
+        help="Optional literature search topic (overrides --question for arXiv query).",
+    )
     return parser.parse_args(argv)
 
 
@@ -45,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         data_path=args.data,
         output_path=args.output,
         provider_name=args.provider,
+        literature_topic=args.topic,
     )
     print(f"Report written to {args.output}")
     print(f"Execution trace: {' -> '.join(final_state.get('execution_log', []))}")

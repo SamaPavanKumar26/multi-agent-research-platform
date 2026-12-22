@@ -6,10 +6,25 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pytest
 
 from agents.critic import critic_node
 from graph import build_graph, run_research_pipeline
 from state import ResearchState
+
+
+@pytest.fixture(autouse=True)
+def mock_arxiv_for_retry_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "agents.literature.search_arxiv",
+        lambda q, **kw: {
+            "status": "empty",
+            "query": "all:test",
+            "cached": False,
+            "papers": [],
+            "note": "Mocked offline empty response for retry tests.",
+        },
+    )
 
 
 def test_flow_order_normal_run(tmp_path: Path) -> None:
