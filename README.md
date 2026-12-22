@@ -28,13 +28,27 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Usage
+## Usage (CLI)
 
 ```bash
 python main.py --question "Does the treatment improve outcome_score?" --data data/sample_study.csv
 ```
 
-This writes `report.md` in the current directory (override with `--output path/to/file.md`).
+This writes `report.md` in the current directory (override with `--output path/to/file.md`, or pass `--topic "..."` to customize the arXiv search).
+
+## Usage (FastAPI + SQLite Backend)
+
+Run the API server locally on `127.0.0.1` with a single worker (required since there is no authentication and runs execute sequentially):
+
+```bash
+uvicorn api:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Endpoints:
+- `POST /runs` — Multipart form (`file`, `question`, optional `topic`); returns `run_id` immediately (`202 Accepted`) and runs sequentially in the background.
+- `GET /runs` — List all runs with `status` (`queued`, `running`, `completed`, `failed`) and `current_agent`.
+- `GET /runs/{id}` — Inspect a single run's status, `current_agent`, and `execution_log`.
+- `GET /runs/{id}/report` — Fetch the generated Markdown report once completed.
 
 ## Running Tests
 

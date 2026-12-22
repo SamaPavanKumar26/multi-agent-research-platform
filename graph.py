@@ -30,18 +30,31 @@ def route_after_critic(state: ResearchState) -> str:
     return "report"
 
 
-def build_graph(node_overrides: dict[str, Callable[[ResearchState], dict[str, Any]]] | None = None):
+def build_graph(
+    node_overrides: dict[str, Callable[[ResearchState], dict[str, Any]]] | None = None,
+    progress_callback: Callable[[str], None] | None = None,
+):
     """Build and compile the LangGraph StateGraph."""
     overrides = node_overrides or {}
 
+    def _wrap(name: str, fn: Callable[[ResearchState], dict[str, Any]]):
+        if progress_callback is None:
+            return fn
+
+        def _wrapped(state: ResearchState) -> dict[str, Any]:
+            progress_callback(name)
+            return fn(state)
+
+        return _wrapped
+
     graph = StateGraph(ResearchState)
-    graph.add_node("research_lead", overrides.get("research_lead", research_lead_node))
-    graph.add_node("literature", overrides.get("literature", literature_node))
-    graph.add_node("data", overrides.get("data", data_node))
-    graph.add_node("hypothesis", overrides.get("hypothesis", hypothesis_node))
-    graph.add_node("experiment", overrides.get("experiment", experiment_node))
-    graph.add_node("critic", overrides.get("critic", critic_node))
-    graph.add_node("report", overrides.get("report", report_node))
+    graph.add_node("research_lead", _wrap("research_lead", overrides.get("research_lead", research_lead_node)))
+    graph.add_node("literature", _wrap("literature", overrides.get("literature", literature_node)))
+    graph.add_node("data", _wrap("data", overrides.get("data", data_node)))
+    graph.add_node("hypothesis", _wrap("hypothesis", overrides.get("hypothesis", hypothesis_node)))
+    graph.add_node("experiment", _wrap("experiment", overrides.get("experiment", experiment_node)))
+    graph.add_node("critic", _wrap("critic", overrides.get("critic", critic_node)))
+    graph.add_node("report", _wrap("report", overrides.get("report", report_node)))
 
     graph.add_edge(START, "research_lead")
     graph.add_edge("research_lead", "literature")
@@ -65,13 +78,14 @@ def build_graph(node_overrides: dict[str, Callable[[ResearchState], dict[str, An
 def run_research_pipeline(
     question: str,
     data_path: str,
-    output_path: str = "report.md",
+    output_path: str | None = "report.md",
     provider_name: str = "mock",
     max_retries: int = 2,
     literature_topic: str | None = None,
+    progress_callback: Callable[[str], None] | None = None,
 ) -> ResearchState:
     """Execute the full research workflow and return final state."""
-    app = build_graph()
+    app = build_graph(progress_callback=progress_callback)
     initial_state: ResearchState = {
         "question": question,
         "literature_topic": literature_topic,

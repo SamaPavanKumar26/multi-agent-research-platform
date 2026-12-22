@@ -275,8 +275,10 @@ def report_node(state: ResearchState) -> dict[str, Any]:
     )
 
     markdown = "\n".join(lines)
-    output_path = Path(state.get("output_path", "report.md"))
-    output_path.write_text(markdown, encoding="utf-8")
+    raw_out = state.get("output_path")
+    if raw_out:
+        output_path = Path(raw_out)
+        output_path.write_text(markdown, encoding="utf-8")
 
     return {
         "report_markdown": markdown,

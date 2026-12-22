@@ -14,7 +14,7 @@ Completed 3 valid exploratory test(s) out of 3 total recorded test(s); 3 remaine
 - **Objective:** Investigate: Does the treatment improve outcome_score?
 
 ## 2. Literature Review (arXiv API)
-- **Search Query:** `all:randomized AND all:controlled AND all:trial` (cached: False)
+- **Search Query:** `(ti:treatment OR abs:treatment) AND (ti:outcome OR abs:outcome)` (cached: False)
 - **Status:** `unavailable` — arXiv search unavailable (URLError: <urlopen error [Errno 8] nodename nor servname provided, or not known>). Continuing analysis without literature results.
 - **Papers Retrieved:** 0
 
