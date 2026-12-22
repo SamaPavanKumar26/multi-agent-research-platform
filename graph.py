@@ -79,7 +79,7 @@ def run_research_pipeline(
     question: str,
     data_path: str,
     output_path: str | None = "report.md",
-    provider_name: str = "mock",
+    provider_name: str = "auto",
     max_retries: int = 2,
     literature_topic: str | None = None,
     progress_callback: Callable[[str], None] | None = None,
@@ -96,5 +96,6 @@ def run_research_pipeline(
         "max_retries": max_retries,
         "critic_approved": False,
         "execution_log": [],
+        "llm_usage": {},
     }
     return app.invoke(initial_state)

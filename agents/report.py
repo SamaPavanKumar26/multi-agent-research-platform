@@ -157,12 +157,15 @@ def _format_test_result(res: dict[str, Any]) -> list[str]:
 
 def report_node(state: ResearchState) -> dict[str, Any]:
     """Render the final Markdown report and write it to output_path."""
-    provider = get_llm_provider(state.get("provider_name", "mock"))
+    provider = get_llm_provider(state.get("provider_name", "auto"))
     summary_resp = provider.generate(
         role="report",
         prompt="Summarize verified findings.",
         context={"experiment_results": state.get("experiment_results", [])},
     )
+    meta = summary_resp.pop("_llm_meta", {"provider": "mock", "model": "mock", "fallback_reason": None})
+    usage = dict(state.get("llm_usage", {}))
+    usage["report"] = meta
 
     log = list(state.get("execution_log", []))
     log.append("report")
@@ -271,8 +274,23 @@ def report_node(state: ResearchState) -> dict[str, Any]:
             "## 6. Execution Trace",
             f"`{' -> '.join(log)}`",
             "",
+            "## 7. LLM Provider Usage",
         ]
     )
+
+    for agent_name in ("research_lead", "hypothesis", "critic", "report"):
+        info = usage.get(agent_name)
+        if not info:
+            continue
+        prov = info.get("provider", "mock")
+        model = info.get("model", "mock")
+        fb = info.get("fallback_reason")
+        line = f"- **{agent_name}:** `{prov}` (`{model}`)"
+        if fb:
+            line += f" — {fb}"
+        lines.append(line)
+
+    lines.append("")
 
     markdown = "\n".join(lines)
     raw_out = state.get("output_path")
@@ -283,4 +301,5 @@ def report_node(state: ResearchState) -> dict[str, Any]:
     return {
         "report_markdown": markdown,
         "execution_log": log,
+        "llm_usage": usage,
     }

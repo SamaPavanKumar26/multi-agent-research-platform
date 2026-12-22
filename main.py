@@ -29,8 +29,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--provider",
-        default="mock",
-        help="LLM provider name (default: mock, offline with no API keys).",
+        default="auto",
+        help="LLM provider name: auto (groq if GROQ_API_KEY is set, else mock), groq, or mock.",
     )
     parser.add_argument(
         "--topic",

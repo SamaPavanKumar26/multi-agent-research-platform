@@ -42,7 +42,7 @@ def hypothesis_node(state: ResearchState) -> dict[str, Any]:
     valid_columns = set(profile.get("columns", []))
     retry_count = int(state.get("retry_count", 0))
 
-    provider = get_llm_provider(state.get("provider_name", "mock"))
+    provider = get_llm_provider(state.get("provider_name", "auto"))
     response = provider.generate(
         role="hypothesis",
         prompt=state["question"],
@@ -53,6 +53,10 @@ def hypothesis_node(state: ResearchState) -> dict[str, Any]:
             "critic_feedback": state.get("critic_feedback", ""),
         },
     )
+    meta = response.pop("_llm_meta", {"provider": "mock", "model": "mock", "fallback_reason": None})
+    usage = dict(state.get("llm_usage", {}))
+    usage["hypothesis"] = meta
+
     hypotheses = validate_hypotheses_columns(response.get("hypotheses", []), valid_columns)
 
     log = list(state.get("execution_log", []))
@@ -60,4 +64,5 @@ def hypothesis_node(state: ResearchState) -> dict[str, Any]:
     return {
         "hypotheses": hypotheses,
         "execution_log": log,
+        "llm_usage": usage,
     }

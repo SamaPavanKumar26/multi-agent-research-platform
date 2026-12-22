@@ -27,3 +27,4 @@ class ResearchState(TypedDict, total=False):
 
     report_markdown: str
     execution_log: list[str]
+    llm_usage: dict[str, dict[str, str | None]]

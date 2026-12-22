@@ -9,5 +9,8 @@ uploads/
 *.db
 node_modules/
 .next/
+.env
 
 report*.md
+
+.env
