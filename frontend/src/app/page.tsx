@@ -410,6 +410,10 @@ export default function HomePage() {
                   <span>Watch demo</span>
                 </button>
               </div>
+              <p className="hero-credit">
+                A project by{" "}
+                <span className="hero-credit-name">Pavan Kumar Sama</span>
+              </p>
             </div>
           </div>
           <div className="hero-dottext" aria-hidden="true">
@@ -518,6 +522,12 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+        <footer className="site-footer">
+          <div className="site-footer-inner">
+            <span>Designed and built by Pavan Kumar Sama</span>
+            <span>Multi-Agent Research Platform · 2026</span>
+          </div>
+        </footer>
       </div>
 
       {drawerOpen && (
