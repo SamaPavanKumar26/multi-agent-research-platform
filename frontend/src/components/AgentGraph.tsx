@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Background,
   Edge,
   Handle,
   MarkerType,
@@ -21,86 +20,26 @@ import type { AgentId, AgentNodeState } from "@/types/run";
 interface AgentMeta {
   id: AgentId;
   label: string;
-  x: number;
-  y: number;
-  sourcePosition: Position;
-  targetPosition: Position;
 }
 
-const NODE_WIDTH = 168;
-const NODE_HEIGHT = 64;
-
 const AGENTS: AgentMeta[] = [
-  {
-    id: "research_lead",
-    label: "Research Lead",
-    x: 16,
-    y: 24,
-    sourcePosition: Position.Right,
-    targetPosition: Position.Left,
-  },
-  {
-    id: "literature",
-    label: "Literature",
-    x: 224,
-    y: 24,
-    sourcePosition: Position.Right,
-    targetPosition: Position.Left,
-  },
-  {
-    id: "data",
-    label: "Data",
-    x: 432,
-    y: 24,
-    sourcePosition: Position.Right,
-    targetPosition: Position.Left,
-  },
-  {
-    id: "hypothesis",
-    label: "Hypothesis",
-    x: 640,
-    y: 24,
-    sourcePosition: Position.Bottom,
-    targetPosition: Position.Left,
-  },
-  {
-    id: "experiment",
-    label: "Experiment",
-    x: 640,
-    y: 176,
-    sourcePosition: Position.Left,
-    targetPosition: Position.Top,
-  },
-  {
-    id: "critic",
-    label: "Critic",
-    x: 432,
-    y: 176,
-    sourcePosition: Position.Left,
-    targetPosition: Position.Right,
-  },
-  {
-    id: "report",
-    label: "Report",
-    x: 224,
-    y: 176,
-    sourcePosition: Position.Left,
-    targetPosition: Position.Right,
-  },
+  { id: "research_lead", label: "Research Lead" },
+  { id: "literature", label: "Literature" },
+  { id: "data", label: "Data" },
+  { id: "hypothesis", label: "Hypothesis" },
+  { id: "experiment", label: "Experiment" },
+  { id: "critic", label: "Critic" },
+  { id: "report", label: "Report" },
 ];
+
+const NODE_WIDTH = 128;
+const NODE_HEIGHT = 124;
 
 const STATE_DOT_COLOR: Record<AgentNodeState, string> = {
   waiting: "#8a8f98",
   running: "#a9bde8",
-  done: "#4ade80",
+  done: "#8fd3e0",
   failed: "#f87171",
-};
-
-const STATE_BORDER_COLOR: Record<AgentNodeState, string> = {
-  waiting: "rgba(255, 255, 255, 0.08)",
-  running: "#a9bde8",
-  done: "rgba(74, 222, 128, 0.45)",
-  failed: "rgba(248, 113, 113, 0.55)",
 };
 
 const HIDDEN_HANDLE_STYLE: React.CSSProperties = {
@@ -114,92 +53,148 @@ const HIDDEN_HANDLE_STYLE: React.CSSProperties = {
   pointerEvents: "none",
 };
 
+function AgentIcon({ id, state }: { id: AgentId; state: AgentNodeState }) {
+  if (state === "done") {
+    return (
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8fd3e0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    );
+  }
+  const stroke = state === "failed" ? "#f87171" : state === "running" ? "#a9bde8" : "#cbd5e1";
+  switch (id) {
+    case "research_lead":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+        </svg>
+      );
+    case "literature":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      );
+    case "data":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+        </svg>
+      );
+    case "hypothesis":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+          <path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2z" />
+        </svg>
+      );
+    case "experiment":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 3h6" />
+          <path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3" />
+        </svg>
+      );
+    case "critic":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      );
+    case "report":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      );
+  }
+}
+
 interface AgentNodeData {
   agentId: AgentId;
   label: string;
   state: AgentNodeState;
-  sourcePosition: Position;
-  targetPosition: Position;
+  isVertical: boolean;
   [key: string]: unknown;
 }
 
-function AgentCardNode({ data }: NodeProps<Node<AgentNodeData>>) {
+function AgentOrbNode({ data }: NodeProps<Node<AgentNodeData>>) {
   const dotColor = STATE_DOT_COLOR[data.state];
-  const borderColor = STATE_BORDER_COLOR[data.state];
 
   return (
     <div
       style={{
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
-        padding: "8px 12px",
-        borderRadius: 16,
-        border: `1px solid ${borderColor}`,
-        background: "rgba(16, 15, 24, 0.6)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        color: "#e8e9eb",
         display: "flex",
         flexDirection: "column",
-        justifyContent: "center",
         alignItems: "center",
-        gap: 4,
+        justifyContent: "flex-start",
+        position: "relative",
       }}
     >
       <Handle
         type="target"
-        position={data.targetPosition}
-        style={HIDDEN_HANDLE_STYLE}
+        position={data.isVertical ? Position.Top : Position.Left}
+        style={{
+          ...HIDDEN_HANDLE_STYLE,
+          top: data.isVertical ? 0 : 36,
+          left: data.isVertical ? "50%" : 28,
+        }}
       />
       {data.agentId === "hypothesis" && (
         <Handle
           id="retry-target"
           type="target"
-          position={Position.Bottom}
-          style={{ ...HIDDEN_HANDLE_STYLE, left: "25%" }}
+          position={Position.Top}
+          style={{ ...HIDDEN_HANDLE_STYLE, top: 0, left: "50%" }}
         />
       )}
-      <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.2 }}>
-        {data.label}
+
+      <div className={`agent-orb-shell orb-${data.state}`}>
+        {data.state === "running" && <span className="orb-ring" aria-hidden="true" />}
+        <div className="agent-orb-inner">
+          <AgentIcon id={data.agentId} state={data.state} />
+        </div>
       </div>
-      <div
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          fontSize: 13,
-          color: "#8a8f98",
-        }}
-      >
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            backgroundColor: dotColor,
-            display: "inline-block",
-          }}
-        />
+
+      <div className="agent-orb-label">{data.label}</div>
+      <div className="agent-orb-status">
+        <span className="status-dot" style={{ backgroundColor: dotColor }} />
         <span>{data.state}</span>
       </div>
+
       <Handle
         type="source"
-        position={data.sourcePosition}
-        style={HIDDEN_HANDLE_STYLE}
+        position={data.isVertical ? Position.Bottom : Position.Right}
+        style={{
+          ...HIDDEN_HANDLE_STYLE,
+          top: data.isVertical ? 72 : 36,
+          right: data.isVertical ? undefined : 28,
+          left: data.isVertical ? "50%" : undefined,
+        }}
       />
       {data.agentId === "critic" && (
         <Handle
           id="retry-source"
           type="source"
           position={Position.Top}
-          style={HIDDEN_HANDLE_STYLE}
+          style={{ ...HIDDEN_HANDLE_STYLE, top: 0, left: "50%" }}
         />
       )}
     </div>
   );
 }
 
-const NODE_TYPES = { agentCard: AgentCardNode };
+const NODE_TYPES = { agentOrb: AgentOrbNode };
 
 interface AgentGraphProps {
   agentStates: Record<AgentId, AgentNodeState>;
@@ -227,18 +222,27 @@ function AgentGraphInner({
     null
   );
   const nodesInitialized = useNodesInitialized();
+  const [isVertical, setIsVertical] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 900px)");
+    const update = () => setIsVertical(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (nodesInitialized) {
-      flowInstanceRef.current?.fitView({ padding: 0.18 });
+      flowInstanceRef.current?.fitView({ padding: 0.14 });
     }
-  }, [nodesInitialized]);
+  }, [nodesInitialized, isVertical]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver(() => {
-      flowInstanceRef.current?.fitView({ padding: 0.18 });
+      flowInstanceRef.current?.fitView({ padding: 0.14 });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -246,10 +250,12 @@ function AgentGraphInner({
 
   const nodes: Node<AgentNodeData>[] = useMemo(
     () =>
-      AGENTS.map((agent) => ({
+      AGENTS.map((agent, idx) => ({
         id: agent.id,
-        type: "agentCard",
-        position: { x: agent.x, y: agent.y },
+        type: "agentOrb",
+        position: isVertical
+          ? { x: 40, y: idx * 140 }
+          : { x: idx * 168, y: 74 },
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
         draggable: false,
@@ -258,74 +264,71 @@ function AgentGraphInner({
           agentId: agent.id,
           label: agent.label,
           state: agentStates[agent.id] || "waiting",
-          sourcePosition: agent.sourcePosition,
-          targetPosition: agent.targetPosition,
+          isVertical,
         },
       })),
-    [agentStates]
+    [agentStates, isVertical]
   );
 
   const edges: Edge[] = useMemo(() => {
-    const edgeFor = (
-      id: string,
-      source: AgentId,
-      target: AgentId
-    ): Edge => {
-      const isAnimated = agentStates[target] === "running";
-      const stroke = isAnimated ? "#a9bde8" : "rgba(255, 255, 255, 0.2)";
-      return {
-        id,
-        source,
-        target,
-        animated: isAnimated,
+    const linearEdges: Edge[] = [];
+    for (let i = 0; i < AGENTS.length - 1; i++) {
+      const src = AGENTS[i].id;
+      const tgt = AGENTS[i + 1].id;
+      const isRunning = agentStates[tgt] === "running";
+      const isDone = agentStates[src] === "done" && agentStates[tgt] === "done";
+      const stroke = isRunning
+        ? "#a9bde8"
+        : isDone
+          ? "#8fd3e0"
+          : "rgba(255, 255, 255, 0.18)";
+      linearEdges.push({
+        id: `e-${src}-${tgt}`,
+        source: src,
+        target: tgt,
+        animated: isRunning,
         markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
-        style: { stroke, strokeWidth: isAnimated ? 2 : 1.5 },
-      };
-    };
+        style: { stroke, strokeWidth: isRunning || isDone ? 2 : 1.5 },
+      });
+    }
 
-    return [
-      edgeFor("e-lead-lit", "research_lead", "literature"),
-      edgeFor("e-lit-data", "literature", "data"),
-      edgeFor("e-data-hyp", "data", "hypothesis"),
-      edgeFor("e-hyp-exp", "hypothesis", "experiment"),
-      edgeFor("e-exp-crit", "experiment", "critic"),
-      edgeFor("e-crit-rep", "critic", "report"),
-      {
-        id: "e-crit-hyp-retry",
-        source: "critic",
-        sourceHandle: "retry-source",
-        target: "hypothesis",
-        targetHandle: "retry-target",
-        type: "smoothstep",
-        label: "Retry (max 2)",
-        animated: retryActive,
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.2)",
-        },
-        style: {
-          stroke: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.2)",
-          strokeWidth: retryActive ? 2 : 1.5,
-          strokeDasharray: "5 4",
-        },
-        labelBgStyle: {
-          fill: "#0b0a10",
-          fillOpacity: 0.85,
-        },
-        labelBgPadding: [6, 3],
-        labelBgBorderRadius: 4,
-        labelStyle: {
-          fill: retryActive ? "#a9bde8" : "#9aa4b8",
-          fontWeight: 500,
-          fontSize: 13,
-        },
+    linearEdges.push({
+      id: "e-crit-hyp-retry",
+      source: "critic",
+      sourceHandle: "retry-source",
+      target: "hypothesis",
+      targetHandle: "retry-target",
+      type: "smoothstep",
+      label: "Retry (max 2)",
+      animated: retryActive,
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.25)",
       },
-    ];
+      style: {
+        stroke: retryActive ? "#a9bde8" : "rgba(255, 255, 255, 0.25)",
+        strokeWidth: retryActive ? 2 : 1.5,
+        strokeDasharray: "5 4",
+      },
+      labelBgStyle: {
+        fill: "#0b0a10",
+        fillOpacity: 0.85,
+      },
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 6,
+      labelStyle: {
+        fill: retryActive ? "#a9bde8" : "#9aa4b8",
+        fontWeight: 500,
+        fontSize: 12,
+      },
+    });
+
+    return linearEdges;
   }, [agentStates, retryActive]);
 
   return (
-    <div className="panel">
-      <div className="panel-header">
+    <section id="pipeline" className="pipeline-section">
+      <div className="pipeline-header">
         <h2>Pipeline</h2>
         <div className="graph-controls">
           {isReplaying ? (
@@ -359,11 +362,8 @@ function AgentGraphInner({
         className="agent-graph-wrapper"
         style={{
           width: "100%",
-          height: 328,
-          borderRadius: 16,
-          overflow: "hidden",
+          height: isVertical ? 760 : 250,
           backgroundColor: "transparent",
-          border: "1px solid rgba(255, 255, 255, 0.08)",
         }}
       >
         <ReactFlow
@@ -372,10 +372,10 @@ function AgentGraphInner({
           nodeTypes={NODE_TYPES}
           onInit={(instance) => {
             flowInstanceRef.current = instance;
-            instance.fitView({ padding: 0.18 });
+            instance.fitView({ padding: 0.14 });
           }}
           fitView
-          fitViewOptions={{ padding: 0.18 }}
+          fitViewOptions={{ padding: 0.14 }}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
@@ -386,11 +386,9 @@ function AgentGraphInner({
           preventScrolling={false}
           style={{ backgroundColor: "transparent" }}
           proOptions={{ hideAttribution: true }}
-        >
-          <Background gap={24} size={1} color="rgba(255, 255, 255, 0.08)" />
-        </ReactFlow>
+        />
       </div>
-    </div>
+    </section>
   );
 }
 

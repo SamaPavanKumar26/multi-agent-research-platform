@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import AgentGraph from "@/components/AgentGraph";
+import DotText from "@/components/DotText";
 import ParticleBackground from "@/components/ParticleBackground";
 import ReportViewer from "@/components/ReportViewer";
 import type { AgentId, AgentNodeState, RunRecord } from "@/types/run";
@@ -16,6 +17,12 @@ const AGENT_ORDER: AgentId[] = [
   "critic",
   "report",
 ];
+
+const NAV_ITEMS = [
+  { id: "pipeline", label: "Pipeline", href: "#pipeline" },
+  { id: "run-form", label: "New run", href: "#run-form" },
+  { id: "report-panel", label: "Report", href: "#report-panel" },
+] as const;
 
 const REPLAY_INTERVAL_MS = 700;
 const POLL_INTERVAL_MS = 1000;
@@ -89,12 +96,18 @@ export default function HomePage() {
   const [question, setQuestion] = useState("");
   const [topic, setTopic] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayStep, setReplayStep] = useState(0);
   const [replayTotal, setReplayTotal] = useState(0);
   const [retryActive, setRetryActive] = useState(false);
+
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState<string | null>(null);
+  const [hoveredNav, setHoveredNav] = useState<string | null>(null);
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -146,7 +159,10 @@ export default function HomePage() {
   const startReplay = useCallback(
     (run: RunRecord, sessionId: number) => {
       cancelTimers();
-      const log = run.execution_log && run.execution_log.length > 0 ? run.execution_log : AGENT_ORDER;
+      const log =
+        run.execution_log && run.execution_log.length > 0
+          ? run.execution_log
+          : AGENT_ORDER;
       setIsReplaying(true);
       setReplayTotal(log.length);
 
@@ -208,7 +224,6 @@ export default function HomePage() {
           return;
         }
 
-        // Terminal status: stop polling and refresh list
         fetchRunsList();
         if (run.status === "failed") {
           setErrorMsg(run.error || "Run failed.");
@@ -233,7 +248,35 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchRunsList();
+    const updateScrollAndNav = () => {
+      setIsScrolled(window.scrollY > 40);
+
+      const heroEl = document.querySelector(".hero-section");
+      if (heroEl) {
+        const heroRect = heroEl.getBoundingClientRect();
+        if (heroRect.bottom > window.innerHeight * 0.45) {
+          setActiveNav(null);
+          return;
+        }
+      }
+
+      const probeY = window.innerHeight * 0.35;
+      let matched: string | null = null;
+      for (const item of NAV_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom >= 80) {
+          matched = item.id;
+        }
+      }
+      setActiveNav(matched);
+    };
+
+    updateScrollAndNav();
+    window.addEventListener("scroll", updateScrollAndNav, { passive: true });
     return () => {
+      window.removeEventListener("scroll", updateScrollAndNav);
       sessionRef.current += 1;
       cancelTimers();
     };
@@ -247,6 +290,7 @@ export default function HomePage() {
     setRetryActive(false);
     setReportMarkdown(null);
     setErrorMsg(null);
+    setDrawerOpen(false);
     pollRun(runId, sessionId, false);
   };
 
@@ -321,11 +365,72 @@ export default function HomePage() {
     startReplay(activeRun, sessionId);
   };
 
+  const highlightedNav = hoveredNav ?? activeNav;
+  const navIndex = NAV_ITEMS.findIndex((item) => item.id === highlightedNav);
+
   return (
     <>
       <div className="aurora-fixed-layer" aria-hidden="true">
         <ParticleBackground />
       </div>
+
+      <nav className={`floating-nav ${isScrolled ? "scrolled" : ""}`}>
+        <div className="nav-left">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" stroke="#a9bde8" strokeWidth="1.8" />
+            <circle cx="12" cy="12" r="3" fill="#8fd3e0" />
+          </svg>
+          <span className="nav-brand">Research Lab</span>
+        </div>
+
+        <div
+          className="nav-links"
+          onMouseLeave={() => setHoveredNav(null)}
+        >
+          <span
+            className="nav-slider"
+            style={{
+              opacity: navIndex >= 0 ? 1 : 0,
+              transform: `translateX(${Math.max(0, navIndex) * 100}%)`,
+            }}
+            aria-hidden="true"
+          />
+          {NAV_ITEMS.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              className={`nav-link ${highlightedNav === item.id ? "active" : ""}`}
+              onMouseEnter={() => setHoveredNav(item.id)}
+              onClick={() => setActiveNav(item.id)}
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+
+        <div className="nav-right">
+          <span className="status-inline">
+            <span
+              className={`status-dot dot-${activeRun ? activeRun.status : "waiting"}`}
+            />
+            <span>{activeRun ? activeRun.status : "idle"}</span>
+          </span>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setDrawerOpen(true)}
+          >
+            History
+          </button>
+        </div>
+      </nav>
+
       <div className="aurora-scroll-overlay">
         <section className="hero-section">
           <div className="hero-inner">
@@ -343,142 +448,171 @@ export default function HomePage() {
               </a>
             </div>
           </div>
+          <div className="hero-dottext" aria-hidden="true">
+            <DotText />
+          </div>
         </section>
 
         <div id="workspace" className="app-shell">
-          <header className="topbar">
-          <div className="topbar-inner">
-            <h2 className="brand-title">Multi-Agent Research Platform</h2>
-            {activeRun ? (
-              <span className="status-inline">
-                <span className={`status-dot dot-${activeRun.status}`} />
-                <span>
-                  {activeRun.status}
-                  {activeRun.current_agent ? ` · ${activeRun.current_agent}` : ""}
-                </span>
-              </span>
-            ) : (
-              <span className="status-inline">
-                <span className="status-dot dot-waiting" />
-                <span>idle</span>
-              </span>
-            )}
-          </div>
-        </header>
+          <div className="container">
+            {errorMsg && <div className="error-banner">{errorMsg}</div>}
 
-        <div className="container">
-          {errorMsg && <div className="error-banner">{errorMsg}</div>}
+            <AgentGraph
+              agentStates={agentStates}
+              isReplaying={isReplaying}
+              replayStep={replayStep}
+              replayTotal={replayTotal}
+              retryActive={retryActive}
+              canReplay={activeRun?.status === "completed"}
+              onSkipReplay={handleSkipReplay}
+              onStartReplay={handleManualReplay}
+            />
 
-          <div className="grid">
-            <aside className="sidebar">
+            <div className="workspace-grid">
               <div id="run-form" className="panel">
                 <div className="panel-header">
                   <h2>New Run</h2>
                 </div>
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label htmlFor="csv-file">Dataset (CSV)</label>
-                <input
-                  id="csv-file"
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="question">Research Question</label>
-                <input
-                  id="question"
-                  type="text"
-                  placeholder="Does variant B increase revenue_usd?"
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="topic">arXiv Topic (Optional)</label>
-                <input
-                  id="topic"
-                  type="text"
-                  placeholder="A/B testing online revenue"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                />
-              </div>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? "Submitting..." : "Run Analysis"}
-              </button>
-            </form>
-          </div>
-
-          <div className="panel">
-            <div className="panel-header">
-              <h2>Past Runs</h2>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={fetchRunsList}
-              >
-                Refresh
-              </button>
-            </div>
-            {runs.length === 0 ? (
-              <p className="muted-note">No runs recorded yet.</p>
-            ) : (
-              <ul className="runs-list">
-                {runs.map((r) => (
-                  <li key={r.run_id}>
-                    <button
-                      type="button"
-                      className={`run-item ${
-                        activeRun?.run_id === r.run_id ? "active" : ""
-                      }`}
-                      onClick={() => handleSelectRun(r.run_id)}
+                <form onSubmit={handleSubmit}>
+                  <div className="form-group">
+                    <label htmlFor="csv-file">Dataset (CSV)</label>
+                    <div
+                      className={`dropzone ${isDragging ? "dragging" : ""}`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDragging(false);
+                        const dropped = e.dataTransfer.files?.[0];
+                        if (dropped) {
+                          setFile(dropped);
+                        }
+                      }}
+                      onClick={() => fileInputRef.current?.click()}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fileInputRef.current?.click();
+                        }
+                      }}
                     >
-                      <div className="run-item-top">
-                        <span className="status-inline">
-                          <span className={`status-dot dot-${r.status}`} />
-                          <span>{r.status}</span>
-                        </span>
-                        <span className="run-id-text">
-                          {r.run_id.slice(0, 8)}
-                        </span>
-                      </div>
-                      <span className="run-question">{r.question}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </aside>
+                      <input
+                        id="csv-file"
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".csv,text/csv"
+                        className="sr-only-input"
+                        onChange={(e) => setFile(e.target.files?.[0] || null)}
+                      />
+                      <span className="dropzone-text">
+                        {file ? file.name : "Drop a CSV file here, or click to browse"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="question">Research Question</label>
+                    <input
+                      id="question"
+                      type="text"
+                      placeholder="Does variant B increase revenue_usd?"
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="topic">arXiv Topic (Optional)</label>
+                    <input
+                      id="topic"
+                      type="text"
+                      placeholder="A/B testing online revenue"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? "Submitting..." : "Run Analysis"}
+                  </button>
+                </form>
+              </div>
 
-        <main className="main-col">
-          <AgentGraph
-            agentStates={agentStates}
-            isReplaying={isReplaying}
-            replayStep={replayStep}
-            replayTotal={replayTotal}
-            retryActive={retryActive}
-            canReplay={activeRun?.status === "completed"}
-            onSkipReplay={handleSkipReplay}
-            onStartReplay={handleManualReplay}
-          />
-          <ReportViewer
-            markdown={reportMarkdown}
-            isReplaying={isReplaying}
-            status={activeRun?.status || null}
-          />
-            </main>
+              <div id="report-panel">
+                <ReportViewer
+                  markdown={reportMarkdown}
+                  isReplaying={isReplaying}
+                  status={activeRun?.status || null}
+                />
+              </div>
+            </div>
           </div>
-        </div>
         </div>
       </div>
+
+      {drawerOpen && (
+        <div
+          className="drawer-backdrop"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`history-drawer ${drawerOpen ? "open" : ""}`}
+        aria-label="Past runs"
+      >
+        <div className="panel-header">
+          <h2>Past Runs</h2>
+          <div className="graph-controls">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={fetchRunsList}
+            >
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setDrawerOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+        {runs.length === 0 ? (
+          <p className="muted-note">No runs recorded yet.</p>
+        ) : (
+          <ul className="runs-list">
+            {runs.map((r) => (
+              <li key={r.run_id}>
+                <button
+                  type="button"
+                  className={`run-item ${
+                    activeRun?.run_id === r.run_id ? "active" : ""
+                  }`}
+                  onClick={() => handleSelectRun(r.run_id)}
+                >
+                  <div className="run-item-top">
+                    <span className="status-inline">
+                      <span className={`status-dot dot-${r.status}`} />
+                      <span>{r.status}</span>
+                    </span>
+                    <span className="run-id-text">{r.run_id.slice(0, 8)}</span>
+                  </div>
+                  <span className="run-question">{r.question}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
     </>
   );
 }
