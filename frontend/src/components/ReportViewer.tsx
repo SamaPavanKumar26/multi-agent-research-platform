@@ -15,7 +15,7 @@ export default function ReportViewer({
   status,
 }: ReportViewerProps) {
   return (
-    <div className="panel">
+    <div className="panel report-panel">
       <div className="panel-header">
         <h2>Research Report</h2>
       </div>

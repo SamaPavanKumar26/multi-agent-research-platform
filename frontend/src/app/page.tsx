@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import AgentGraph from "@/components/AgentGraph";
+import ParticleBackground from "@/components/ParticleBackground";
 import ReportViewer from "@/components/ReportViewer";
 import type { AgentId, AgentNodeState, RunRecord } from "@/types/run";
 
@@ -321,25 +322,58 @@ export default function HomePage() {
   };
 
   return (
-    <div className="container">
-      <header className="header">
-        <h1>Multi-Agent Research Platform</h1>
-        {activeRun && (
-          <span className={`status-pill status-${activeRun.status}`}>
-            {activeRun.status}
-            {activeRun.current_agent ? ` (${activeRun.current_agent})` : ""}
-          </span>
-        )}
-      </header>
+    <>
+      <section className="hero-section">
+        <div className="hero-bg" aria-hidden="true">
+          <ParticleBackground />
+        </div>
+        <div className="hero-inner">
+          <div className="hero-content">
+            <h1 className="hero-title">
+              Seven agents.
+              <br />
+              One research report.
+            </h1>
+            <p className="hero-subtitle">
+              Upload a dataset, ask a question, watch it work.
+            </p>
+            <a href="#run-form" className="hero-button">
+              Start a run
+            </a>
+          </div>
+        </div>
+      </section>
 
-      {errorMsg && <div className="error-banner">{errorMsg}</div>}
+      <div className="app-shell">
+        <header className="topbar">
+          <div className="topbar-inner">
+            <h2 className="brand-title">Multi-Agent Research Platform</h2>
+            {activeRun ? (
+              <span className="status-inline">
+                <span className={`status-dot dot-${activeRun.status}`} />
+                <span>
+                  {activeRun.status}
+                  {activeRun.current_agent ? ` · ${activeRun.current_agent}` : ""}
+                </span>
+              </span>
+            ) : (
+              <span className="status-inline">
+                <span className="status-dot dot-waiting" />
+                <span>idle</span>
+              </span>
+            )}
+          </div>
+        </header>
 
-      <div className="grid">
-        <aside className="sidebar">
-          <div className="panel">
-            <div className="panel-header">
-              <h2>New Research Run</h2>
-            </div>
+        <div className="container">
+          {errorMsg && <div className="error-banner">{errorMsg}</div>}
+
+          <div className="grid">
+            <aside className="sidebar">
+              <div id="run-form" className="panel">
+                <div className="panel-header">
+                  <h2>New Run</h2>
+                </div>
             <form onSubmit={handleSubmit}>
               <div className="form-group">
                 <label htmlFor="csv-file">Dataset (CSV)</label>
@@ -406,10 +440,11 @@ export default function HomePage() {
                       onClick={() => handleSelectRun(r.run_id)}
                     >
                       <div className="run-item-top">
-                        <span className={`status-pill status-${r.status}`}>
-                          {r.status}
+                        <span className="status-inline">
+                          <span className={`status-dot dot-${r.status}`} />
+                          <span>{r.status}</span>
                         </span>
-                        <span className="muted-note" style={{ fontSize: 12 }}>
+                        <span className="run-id-text">
                           {r.run_id.slice(0, 8)}
                         </span>
                       </div>
@@ -438,8 +473,10 @@ export default function HomePage() {
             isReplaying={isReplaying}
             status={activeRun?.status || null}
           />
-        </main>
+            </main>
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

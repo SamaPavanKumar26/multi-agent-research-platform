@@ -27,100 +27,80 @@ interface AgentMeta {
   targetPosition: Position;
 }
 
-const NODE_WIDTH = 170;
-const NODE_HEIGHT = 74;
+const NODE_WIDTH = 168;
+const NODE_HEIGHT = 64;
 
 const AGENTS: AgentMeta[] = [
   {
     id: "research_lead",
     label: "Research Lead",
-    x: 20,
-    y: 30,
+    x: 16,
+    y: 24,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
   },
   {
     id: "literature",
     label: "Literature",
-    x: 230,
-    y: 30,
+    x: 224,
+    y: 24,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
   },
   {
     id: "data",
     label: "Data",
-    x: 440,
-    y: 30,
+    x: 432,
+    y: 24,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
   },
   {
     id: "hypothesis",
     label: "Hypothesis",
-    x: 650,
-    y: 30,
+    x: 640,
+    y: 24,
     sourcePosition: Position.Bottom,
     targetPosition: Position.Left,
   },
   {
     id: "experiment",
     label: "Experiment",
-    x: 650,
-    y: 195,
+    x: 640,
+    y: 176,
     sourcePosition: Position.Left,
     targetPosition: Position.Top,
   },
   {
     id: "critic",
     label: "Critic",
-    x: 440,
-    y: 195,
+    x: 432,
+    y: 176,
     sourcePosition: Position.Left,
     targetPosition: Position.Right,
   },
   {
     id: "report",
     label: "Report",
-    x: 230,
-    y: 195,
+    x: 224,
+    y: 176,
     sourcePosition: Position.Left,
     targetPosition: Position.Right,
   },
 ];
 
-const STATE_STYLES: Record<
-  AgentNodeState,
-  { bg: string; border: string; text: string; badgeBg: string; badgeText: string }
-> = {
-  waiting: {
-    bg: "#f8fafc",
-    border: "#94a3b8",
-    text: "#334155",
-    badgeBg: "#e2e8f0",
-    badgeText: "#475569",
-  },
-  running: {
-    bg: "#dbeafe",
-    border: "#2563eb",
-    text: "#1e3a8a",
-    badgeBg: "#2563eb",
-    badgeText: "#ffffff",
-  },
-  done: {
-    bg: "#dcfce7",
-    border: "#16a34a",
-    text: "#14532d",
-    badgeBg: "#16a34a",
-    badgeText: "#ffffff",
-  },
-  failed: {
-    bg: "#fee2e2",
-    border: "#dc2626",
-    text: "#7f1d1d",
-    badgeBg: "#dc2626",
-    badgeText: "#ffffff",
-  },
+const STATE_DOT_COLOR: Record<AgentNodeState, string> = {
+  waiting: "#8a8f98",
+  running: "#7aa2f7",
+  done: "#4ade80",
+  failed: "#f87171",
+};
+
+const STATE_BORDER_COLOR: Record<AgentNodeState, string> = {
+  waiting: "#23262b",
+  running: "#7aa2f7",
+  done: "#2d4a36",
+  failed: "#5c2626",
 };
 
 const HIDDEN_HANDLE_STYLE: React.CSSProperties = {
@@ -144,27 +124,24 @@ interface AgentNodeData {
 }
 
 function AgentCardNode({ data }: NodeProps<Node<AgentNodeData>>) {
-  const palette = STATE_STYLES[data.state];
+  const dotColor = STATE_DOT_COLOR[data.state];
+  const borderColor = STATE_BORDER_COLOR[data.state];
 
   return (
     <div
       style={{
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
-        padding: "10px 12px",
-        borderRadius: 10,
-        border: `2.5px solid ${palette.border}`,
-        background: palette.bg,
-        color: palette.text,
-        boxShadow:
-          data.state === "running"
-            ? "0 0 0 4px rgba(37, 99, 235, 0.25)"
-            : "0 1px 3px rgba(15, 23, 42, 0.08)",
-        textAlign: "center",
+        padding: "8px 12px",
+        borderRadius: 8,
+        border: `1px solid ${borderColor}`,
+        background: "#111316",
+        color: "#e8e9eb",
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
         alignItems: "center",
+        gap: 4,
       }}
     >
       <Handle
@@ -180,24 +157,29 @@ function AgentCardNode({ data }: NodeProps<Node<AgentNodeData>>) {
           style={{ ...HIDDEN_HANDLE_STYLE, left: "25%" }}
         />
       )}
-      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>
+      <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.2 }}>
         {data.label}
       </div>
-      <span
+      <div
         style={{
-          display: "inline-block",
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: "0.05em",
-          textTransform: "uppercase",
-          padding: "2px 8px",
-          borderRadius: 999,
-          background: palette.badgeBg,
-          color: palette.badgeText,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          fontSize: 13,
+          color: "#8a8f98",
         }}
       >
-        {data.state}
-      </span>
+        <span
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            backgroundColor: dotColor,
+            display: "inline-block",
+          }}
+        />
+        <span>{data.state}</span>
+      </div>
       <Handle
         type="source"
         position={data.sourcePosition}
@@ -281,50 +263,31 @@ function AgentGraphInner({
     [agentStates]
   );
 
-  const edges: Edge[] = useMemo(
-    () => [
-      {
-        id: "e-lead-lit",
-        source: "research_lead",
-        target: "literature",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
-      {
-        id: "e-lit-data",
-        source: "literature",
-        target: "data",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
-      {
-        id: "e-data-hyp",
-        source: "data",
-        target: "hypothesis",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
-      {
-        id: "e-hyp-exp",
-        source: "hypothesis",
-        target: "experiment",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
-      {
-        id: "e-exp-crit",
-        source: "experiment",
-        target: "critic",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
-      {
-        id: "e-crit-rep",
-        source: "critic",
-        target: "report",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#64748b" },
-        style: { stroke: "#64748b", strokeWidth: 2 },
-      },
+  const edges: Edge[] = useMemo(() => {
+    const edgeFor = (
+      id: string,
+      source: AgentId,
+      target: AgentId
+    ): Edge => {
+      const isAnimated = agentStates[target] === "running";
+      const stroke = isAnimated ? "#7aa2f7" : "#3a3f47";
+      return {
+        id,
+        source,
+        target,
+        animated: isAnimated,
+        markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
+        style: { stroke, strokeWidth: isAnimated ? 2 : 1.5 },
+      };
+    };
+
+    return [
+      edgeFor("e-lead-lit", "research_lead", "literature"),
+      edgeFor("e-lit-data", "literature", "data"),
+      edgeFor("e-data-hyp", "data", "hypothesis"),
+      edgeFor("e-hyp-exp", "hypothesis", "experiment"),
+      edgeFor("e-exp-crit", "experiment", "critic"),
+      edgeFor("e-crit-rep", "critic", "report"),
       {
         id: "e-crit-hyp-retry",
         source: "critic",
@@ -336,37 +299,37 @@ function AgentGraphInner({
         animated: retryActive,
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: retryActive ? "#d97706" : "#64748b",
+          color: retryActive ? "#7aa2f7" : "#3a3f47",
         },
         style: {
-          stroke: retryActive ? "#d97706" : "#64748b",
-          strokeWidth: retryActive ? 3 : 2,
-          strokeDasharray: "6 4",
+          stroke: retryActive ? "#7aa2f7" : "#3a3f47",
+          strokeWidth: retryActive ? 2 : 1.5,
+          strokeDasharray: "5 4",
         },
         labelBgStyle: {
-          fill: "#f8fafc",
+          fill: "#0a0b0d",
           fillOpacity: 0.95,
         },
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 4,
         labelStyle: {
-          fill: retryActive ? "#b45309" : "#475569",
-          fontWeight: 700,
-          fontSize: 12,
+          fill: retryActive ? "#7aa2f7" : "#8a8f98",
+          fontWeight: 500,
+          fontSize: 13,
         },
       },
-    ],
-    [retryActive]
-  );
+    ];
+  }, [agentStates, retryActive]);
 
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>Pipeline Graph (7 Agents)</h2>
+        <h2>Pipeline</h2>
         <div className="graph-controls">
           {isReplaying ? (
             <>
-              <span className="replay-badge">
+              <span className="status-inline">
+                <span className="status-dot dot-running" />
                 Replay ({replayStep}/{replayTotal})
               </span>
               <button
@@ -394,10 +357,11 @@ function AgentGraphInner({
         className="agent-graph-wrapper"
         style={{
           width: "100%",
-          height: 310,
+          height: 312,
           borderRadius: 8,
           overflow: "hidden",
-          backgroundColor: "#f8fafc",
+          backgroundColor: "#0a0b0d",
+          border: "1px solid #23262b",
         }}
       >
         <ReactFlow
@@ -418,10 +382,10 @@ function AgentGraphInner({
           zoomOnPinch={false}
           zoomOnDoubleClick={false}
           preventScrolling={false}
-          style={{ backgroundColor: "#f8fafc" }}
+          style={{ backgroundColor: "#0a0b0d" }}
           proOptions={{ hideAttribution: true }}
         >
-          <Background gap={20} size={1.2} color="#cbd5e1" />
+          <Background gap={24} size={1} color="#1e2228" />
         </ReactFlow>
       </div>
     </div>
