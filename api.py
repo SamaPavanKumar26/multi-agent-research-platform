@@ -97,11 +97,11 @@ def create_app(
                 critic_approved=bool(final_state.get("critic_approved", False)),
             )
         except Exception as exc:
+            # Keep current_agent so the UI can highlight which agent failed.
             update_run(
                 db_path,
                 run_id,
                 status="failed",
-                current_agent=None,
                 error=_safe_error_message(exc),
             )
 

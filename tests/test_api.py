@@ -191,6 +191,9 @@ def test_pipeline_exception_marks_run_failed_without_leaking_paths(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def crashing_pipeline(*args, **kwargs):
+        cb = kwargs.get("progress_callback")
+        if cb:
+            cb("experiment")
         raise RuntimeError("/secret/internal/path/data.csv crashed with traceback")
 
     monkeypatch.setattr("api.run_research_pipeline", crashing_pipeline)
@@ -205,7 +208,7 @@ def test_pipeline_exception_marks_run_failed_without_leaking_paths(
 
         final = _wait_for_terminal_status(client, run_id)
         assert final["status"] == "failed"
-        assert final["current_agent"] is None
+        assert final["current_agent"] == "experiment"
         assert "/secret/internal/path" not in final["error"]
         assert "RuntimeError" in final["error"]
         assert client.get(f"/runs/{run_id}/report").status_code == 409
@@ -226,6 +229,6 @@ def test_unfinished_runs_marked_failed_on_restart(tmp_path: Path) -> None:
         r_run = client.get("/runs/old_running").json()
         assert q_run["status"] == "failed"
         assert r_run["status"] == "failed"
-        assert r_run["current_agent"] is None
+        assert r_run["current_agent"] == "experiment"
         assert "restarted" in q_run["error"].lower()
         assert client.get("/runs/does_not_exist").status_code == 404

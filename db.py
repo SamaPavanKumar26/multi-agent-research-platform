@@ -60,7 +60,6 @@ def mark_unfinished_runs_failed(db_path: Path = DEFAULT_DB_PATH) -> int:
                 """
                 UPDATE runs
                 SET status = 'failed',
-                    current_agent = NULL,
                     error = 'Server restarted before run completed.',
                     updated_at = ?
                 WHERE status IN ('queued', 'running')

@@ -1,0 +1,445 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+
+import AgentGraph from "@/components/AgentGraph";
+import ReportViewer from "@/components/ReportViewer";
+import type { AgentId, AgentNodeState, RunRecord } from "@/types/run";
+
+const AGENT_ORDER: AgentId[] = [
+  "research_lead",
+  "literature",
+  "data",
+  "hypothesis",
+  "experiment",
+  "critic",
+  "report",
+];
+
+const REPLAY_INTERVAL_MS = 700;
+const POLL_INTERVAL_MS = 1000;
+
+function makeInitialAgentStates(): Record<AgentId, AgentNodeState> {
+  return {
+    research_lead: "waiting",
+    literature: "waiting",
+    data: "waiting",
+    hypothesis: "waiting",
+    experiment: "waiting",
+    critic: "waiting",
+    report: "waiting",
+  };
+}
+
+function deriveAgentStatesFromRun(run: RunRecord): Record<AgentId, AgentNodeState> {
+  const states = makeInitialAgentStates();
+  for (const agent of run.execution_log) {
+    if (agent in states) {
+      states[agent as AgentId] = "done";
+    }
+  }
+  if (run.status === "running" && run.current_agent && run.current_agent in states) {
+    states[run.current_agent as AgentId] = "running";
+  } else if (run.status === "failed" && run.current_agent && run.current_agent in states) {
+    states[run.current_agent as AgentId] = "failed";
+  }
+  return states;
+}
+
+function deriveReplayStates(
+  log: string[],
+  stepIndex: number
+): { states: Record<AgentId, AgentNodeState>; retryActive: boolean } {
+  const states = makeInitialAgentStates();
+  for (let i = 0; i < stepIndex; i++) {
+    const agent = log[i];
+    if (agent in states) {
+      states[agent as AgentId] = "done";
+    }
+  }
+  const active = log[stepIndex];
+  if (active && active in states) {
+    states[active as AgentId] = "running";
+  }
+  const prev = stepIndex > 0 ? log[stepIndex - 1] : null;
+  const retryActive = prev === "critic" && active === "hypothesis";
+  return { states, retryActive };
+}
+
+function formatBackendError(err: unknown): string {
+  if (err instanceof TypeError) {
+    return "Cannot reach the backend at 127.0.0.1:8000. Please verify uvicorn is running.";
+  }
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return "An unexpected error occurred.";
+}
+
+export default function HomePage() {
+  const [runs, setRuns] = useState<RunRecord[]>([]);
+  const [activeRun, setActiveRun] = useState<RunRecord | null>(null);
+  const [agentStates, setAgentStates] = useState<Record<AgentId, AgentNodeState>>(
+    makeInitialAgentStates
+  );
+  const [reportMarkdown, setReportMarkdown] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [question, setQuestion] = useState("");
+  const [topic, setTopic] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [replayStep, setReplayStep] = useState(0);
+  const [replayTotal, setReplayTotal] = useState(0);
+  const [retryActive, setRetryActive] = useState(false);
+
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const cancelTimers = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    if (replayTimerRef.current !== null) {
+      clearTimeout(replayTimerRef.current);
+      replayTimerRef.current = null;
+    }
+  }, []);
+
+  const fetchRunsList = useCallback(async () => {
+    try {
+      const resp = await fetch("/api/runs");
+      if (!resp.ok) {
+        throw new Error(`Failed to load past runs (HTTP ${resp.status}).`);
+      }
+      const data = await resp.json();
+      setRuns(data.runs || []);
+    } catch (err) {
+      setErrorMsg(formatBackendError(err));
+    }
+  }, []);
+
+  const fetchReport = useCallback(async (runId: string, sessionId: number) => {
+    try {
+      const resp = await fetch(`/api/runs/${runId}/report`);
+      if (sessionId !== sessionRef.current) return;
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.detail || `Failed to load report (HTTP ${resp.status}).`);
+      }
+      const text = await resp.text();
+      if (sessionId !== sessionRef.current) return;
+      setReportMarkdown(text);
+    } catch (err) {
+      if (sessionId === sessionRef.current) {
+        setErrorMsg(formatBackendError(err));
+      }
+    }
+  }, []);
+
+  const startReplay = useCallback(
+    (run: RunRecord, sessionId: number) => {
+      cancelTimers();
+      const log = run.execution_log && run.execution_log.length > 0 ? run.execution_log : AGENT_ORDER;
+      setIsReplaying(true);
+      setReplayTotal(log.length);
+
+      let idx = 0;
+      const tick = () => {
+        if (sessionId !== sessionRef.current) return;
+        if (idx >= log.length) {
+          setIsReplaying(false);
+          setRetryActive(false);
+          setAgentStates(deriveAgentStatesFromRun(run));
+          return;
+        }
+        const { states, retryActive: isRetry } = deriveReplayStates(log, idx);
+        setAgentStates(states);
+        setRetryActive(isRetry);
+        setReplayStep(idx + 1);
+        idx += 1;
+        replayTimerRef.current = setTimeout(tick, REPLAY_INTERVAL_MS);
+      };
+
+      tick();
+    },
+    [cancelTimers]
+  );
+
+  const handleSkipReplay = useCallback(() => {
+    if (replayTimerRef.current !== null) {
+      clearTimeout(replayTimerRef.current);
+      replayTimerRef.current = null;
+    }
+    setIsReplaying(false);
+    setRetryActive(false);
+    if (activeRun) {
+      setAgentStates(deriveAgentStatesFromRun(activeRun));
+    }
+  }, [activeRun]);
+
+  const pollRun = useCallback(
+    async (runId: string, sessionId: number, replayOnComplete: boolean) => {
+      if (sessionId !== sessionRef.current) return;
+      try {
+        const resp = await fetch(`/api/runs/${runId}`);
+        if (sessionId !== sessionRef.current) return;
+        if (!resp.ok) {
+          const body = await resp.json().catch(() => ({}));
+          throw new Error(body.detail || `Failed to fetch run (HTTP ${resp.status}).`);
+        }
+        const run: RunRecord = await resp.json();
+        if (sessionId !== sessionRef.current) return;
+
+        setActiveRun(run);
+        setAgentStates(deriveAgentStatesFromRun(run));
+
+        if (run.status === "queued" || run.status === "running") {
+          pollTimerRef.current = setTimeout(
+            () => pollRun(runId, sessionId, replayOnComplete),
+            POLL_INTERVAL_MS
+          );
+          return;
+        }
+
+        // Terminal status: stop polling and refresh list
+        fetchRunsList();
+        if (run.status === "failed") {
+          setErrorMsg(run.error || "Run failed.");
+          return;
+        }
+
+        if (run.status === "completed") {
+          await fetchReport(run.run_id, sessionId);
+          if (sessionId !== sessionRef.current) return;
+          if (replayOnComplete) {
+            startReplay(run, sessionId);
+          }
+        }
+      } catch (err) {
+        if (sessionId === sessionRef.current) {
+          setErrorMsg(formatBackendError(err));
+        }
+      }
+    },
+    [fetchReport, fetchRunsList, startReplay]
+  );
+
+  useEffect(() => {
+    fetchRunsList();
+    return () => {
+      sessionRef.current += 1;
+      cancelTimers();
+    };
+  }, [cancelTimers, fetchRunsList]);
+
+  const handleSelectRun = (runId: string) => {
+    sessionRef.current += 1;
+    const sessionId = sessionRef.current;
+    cancelTimers();
+    setIsReplaying(false);
+    setRetryActive(false);
+    setReportMarkdown(null);
+    setErrorMsg(null);
+    pollRun(runId, sessionId, false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    if (!file) {
+      setErrorMsg("Please select a CSV file.");
+      return;
+    }
+    if (!question.trim()) {
+      setErrorMsg("Please enter a research question.");
+      return;
+    }
+
+    sessionRef.current += 1;
+    const sessionId = sessionRef.current;
+    cancelTimers();
+    setIsReplaying(false);
+    setRetryActive(false);
+    setReportMarkdown(null);
+    setErrorMsg(null);
+    setAgentStates(makeInitialAgentStates());
+    setIsSubmitting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("question", question.trim());
+      if (topic.trim()) {
+        formData.append("topic", topic.trim());
+      }
+
+      const resp = await fetch("/api/runs", {
+        method: "POST",
+        body: formData,
+      });
+      if (sessionId !== sessionRef.current) return;
+
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.detail || `Submission failed (HTTP ${resp.status}).`);
+      }
+
+      const created = await resp.json();
+      if (sessionId !== sessionRef.current) return;
+
+      setQuestion("");
+      setTopic("");
+      setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      await fetchRunsList();
+      if (sessionId !== sessionRef.current) return;
+      pollRun(created.run_id, sessionId, true);
+    } catch (err) {
+      if (sessionId === sessionRef.current) {
+        setErrorMsg(formatBackendError(err));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleManualReplay = () => {
+    if (!activeRun || activeRun.status !== "completed") return;
+    sessionRef.current += 1;
+    const sessionId = sessionRef.current;
+    startReplay(activeRun, sessionId);
+  };
+
+  return (
+    <div className="container">
+      <header className="header">
+        <h1>Multi-Agent Research Platform</h1>
+        {activeRun && (
+          <span className={`status-pill status-${activeRun.status}`}>
+            {activeRun.status}
+            {activeRun.current_agent ? ` (${activeRun.current_agent})` : ""}
+          </span>
+        )}
+      </header>
+
+      {errorMsg && <div className="error-banner">{errorMsg}</div>}
+
+      <div className="grid">
+        <aside className="sidebar">
+          <div className="panel">
+            <div className="panel-header">
+              <h2>New Research Run</h2>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label htmlFor="csv-file">Dataset (CSV)</label>
+                <input
+                  id="csv-file"
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="question">Research Question</label>
+                <input
+                  id="question"
+                  type="text"
+                  placeholder="Does variant B increase revenue_usd?"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="topic">arXiv Topic (Optional)</label>
+                <input
+                  id="topic"
+                  type="text"
+                  placeholder="A/B testing online revenue"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Submitting..." : "Run Analysis"}
+              </button>
+            </form>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header">
+              <h2>Past Runs</h2>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={fetchRunsList}
+              >
+                Refresh
+              </button>
+            </div>
+            {runs.length === 0 ? (
+              <p className="muted-note">No runs recorded yet.</p>
+            ) : (
+              <ul className="runs-list">
+                {runs.map((r) => (
+                  <li key={r.run_id}>
+                    <button
+                      type="button"
+                      className={`run-item ${
+                        activeRun?.run_id === r.run_id ? "active" : ""
+                      }`}
+                      onClick={() => handleSelectRun(r.run_id)}
+                    >
+                      <div className="run-item-top">
+                        <span className={`status-pill status-${r.status}`}>
+                          {r.status}
+                        </span>
+                        <span className="muted-note" style={{ fontSize: 12 }}>
+                          {r.run_id.slice(0, 8)}
+                        </span>
+                      </div>
+                      <span className="run-question">{r.question}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+
+        <main className="main-col">
+          <AgentGraph
+            agentStates={agentStates}
+            isReplaying={isReplaying}
+            replayStep={replayStep}
+            replayTotal={replayTotal}
+            retryActive={retryActive}
+            canReplay={activeRun?.status === "completed"}
+            onSkipReplay={handleSkipReplay}
+            onStartReplay={handleManualReplay}
+          />
+          <ReportViewer
+            markdown={reportMarkdown}
+            isReplaying={isReplaying}
+            status={activeRun?.status || null}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}
