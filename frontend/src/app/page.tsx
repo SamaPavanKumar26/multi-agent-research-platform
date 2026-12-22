@@ -357,7 +357,22 @@ export default function HomePage() {
         className="history-pill-btn"
         onClick={() => setDrawerOpen(true)}
       >
-        History
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+        <span>History</span>
       </button>
 
       <div className="page-root">
@@ -368,22 +383,6 @@ export default function HomePage() {
           <div className="hero-left-fade" aria-hidden="true" />
           <div className="hero-inner">
             <div className="hero-content">
-              <div className="hero-pill">
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#7cb4ff"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" />
-                </svg>
-                <span>AI Research Platform</span>
-              </div>
               <h1 className="hero-title">
                 Seven agents.
                 <br />

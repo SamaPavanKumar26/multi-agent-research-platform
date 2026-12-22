@@ -55,23 +55,28 @@ body {
 /* Floating History pill */
 .history-pill-btn {
   position: fixed;
-  top: 20px;
+  top: 24px;
   right: 24px;
   z-index: 40;
-  padding: 8px 16px;
+  height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   border-radius: 999px;
-  background: rgba(7, 10, 24, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(169, 189, 232, 0.25);
   color: #e8e9eb;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.15s ease;
 }
 
 .history-pill-btn:hover {
-  border-color: #a9bde8;
+  border-color: rgba(169, 189, 232, 0.65);
 }
 
 /* Hero */
@@ -119,20 +124,7 @@ body {
 
 .hero-content {
   max-width: 820px;
-}
-
-.hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  margin-bottom: 24px;
-  border-radius: 999px;
-  background: rgba(16, 22, 42, 0.72);
-  border: 1px solid rgba(124, 180, 255, 0.28);
-  color: #e8e9eb;
-  font-size: 15px;
-  font-weight: 500;
+  padding-top: 64px;
 }
 
 .hero-title {
