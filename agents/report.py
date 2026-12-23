@@ -54,11 +54,41 @@ def _build_direct_answer(results: list[dict[str, Any]]) -> str:
         direction = primary.get("effect_size_direction", "")
         d_val = _fmt_num(primary.get("effect_size"))
         holm_clause = _fmt_p_clause("Holm-adjusted p", primary.get("holm_p_value"))
-        return (
-            f"**{higher} had higher mean {val_col} than {lower} ({m_high} vs {m_low})** "
+        raw_sentence = (
+            f"**Raw:** {higher} had higher mean {val_col} than {lower} ({m_high} vs {m_low}) "
             f"(difference ({direction}) = {diff}, 95% CI [{ci_low}, {ci_high}], "
-            f"Cohen's d ({direction}) = {d_val}, {holm_clause}; **exploratory**). "
-            "This indicates a causal effect only if units were randomly assigned to groups."
+            f"Cohen's d ({direction}) = {d_val}, {holm_clause}; **exploratory**)."
+        )
+
+        adj = primary.get("baseline_adjusted")
+        if isinstance(adj, dict):
+            adj_diff = _fmt_num(adj.get("adjusted_difference"), 2)
+            adj_ci_lo = _fmt_num(adj.get("ci_95_low"), 2)
+            adj_ci_hi = _fmt_num(adj.get("ci_95_high"), 2)
+            adj_p_str = _fmt_p_clause("p", adj.get("p_value"))
+            adj_holm_str = _fmt_p_clause("Holm-adjusted p", adj.get("holm_p_value"))
+            cov_str = ", ".join(adj.get("covariates", []))
+            raw_sig = isinstance(primary.get("p_value"), (int, float)) and primary["p_value"] < 0.05
+            adj_sig = isinstance(adj.get("p_value"), (int, float)) and adj["p_value"] < 0.05
+
+            adj_sentence = (
+                f" **Baseline-adjusted ({cov_str}):** difference ({direction}) = {adj_diff}, "
+                f"95% CI [{adj_ci_lo}, {adj_ci_hi}], {adj_p_str}, {adj_holm_str} (exploratory)."
+            )
+            if raw_sig and not adj_sig:
+                adj_sentence += (
+                    " **The raw group difference disappears after adjusting for baseline covariates**, "
+                    "indicating the unadjusted difference was confounded by baseline imbalance."
+                )
+            return (
+                raw_sentence
+                + adj_sentence
+                + " This indicates a causal effect only if units were randomly assigned to groups."
+            )
+
+        return (
+            raw_sentence
+            + " This indicates a causal effect only if units were randomly assigned to groups."
         )
 
     stat_name = primary.get("statistic_name", "stat")
@@ -108,6 +138,10 @@ def _format_test_result(res: dict[str, Any]) -> list[str]:
     )
     if res.get("small_sample_warning"):
         lines.append(f"- **Warning:** {res['small_sample_warning']}")
+    if res.get("outlier_warning"):
+        lines.append(f"- **Outlier Warning:** {res['outlier_warning']}")
+    if res.get("baseline_imbalance_warning"):
+        lines.append(f"- **Baseline Imbalance Warning:** {res['baseline_imbalance_warning']}")
 
     stat_name = res.get("statistic_name", "stat")
     raw_p_str = _fmt_p_clause("raw p", res.get("p_value"))
@@ -134,6 +168,23 @@ def _format_test_result(res: dict[str, Any]) -> list[str]:
             lines.append(
                 f"  - Group `{gname}`: n = {gstats['n']}, "
                 f"mean = {_fmt_num(gstats['mean'], 2)}, sd = {_fmt_num(gstats['std'], 2)}"
+            )
+        for imb in res.get("baseline_imbalance", []):
+            flag = " (IMBALANCED > 0.25)" if imb.get("imbalanced") else ""
+            lines.append(
+                f"  - Baseline `{imb['column']}`: SMD ({res.get('difference_direction', '')}) = "
+                f"{_fmt_num(imb.get('smd'), 3)}{flag}"
+            )
+        adj = res.get("baseline_adjusted")
+        if isinstance(adj, dict):
+            covs = ", ".join(adj.get("covariates", []))
+            adj_p = _fmt_p_clause("p", adj.get("p_value"))
+            adj_holm = _fmt_p_clause("Holm-adjusted p", adj.get("holm_p_value"))
+            lines.append(
+                f"- **Baseline-Adjusted OLS (`{res.get('value_col')} ~ {res.get('group_col')} + {covs}`):** "
+                f"adjusted diff = {_fmt_num(adj.get('adjusted_difference'), 2)}, "
+                f"95% CI [{_fmt_num(adj.get('ci_95_low'), 2)}, {_fmt_num(adj.get('ci_95_high'), 2)}], "
+                f"{adj_p}, {adj_holm} (n = {adj.get('n_total')})"
             )
     elif test_type == "anova":
         for gname, gstats in res.get("group_summaries", {}).items():

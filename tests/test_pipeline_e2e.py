@@ -144,3 +144,35 @@ def test_missing_rows_dropped_count_appears_in_report(tmp_path: Path) -> None:
     content = report_path.read_text(encoding="utf-8")
     assert "dropped 2 incomplete row(s)" in content
     assert "[SMALL-SAMPLE WARNING]" in content
+
+
+def test_confounded_dataset_direct_answer_shows_difference_disappears(tmp_path: Path) -> None:
+    csv_path = tmp_path / "confounded.csv"
+    df = pd.DataFrame(
+        {
+            "group": ["ctrl"] * 10 + ["treat"] * 10,
+            "pre_score": [10, 12, 14, 16, 18, 20, 22, 24, 26, 28]
+            + [40, 42, 44, 46, 48, 50, 52, 54, 56, 58],
+            "post_score": [10.4, 11.7, 14.3, 15.8, 18.2, 19.9, 22.1, 23.8, 26.2, 27.9]
+            + [40.2, 41.9, 44.1, 45.8, 48.2, 49.9, 52.1, 53.9, 56.2, 57.8],
+        }
+    )
+    df.to_csv(csv_path, index=False)
+
+    report_path = tmp_path / "report_confounded.md"
+    exit_code = main(
+        [
+            "--question",
+            "Does treat improve post_score?",
+            "--data",
+            str(csv_path),
+            "--output",
+            str(report_path),
+        ]
+    )
+    assert exit_code == 0
+    content = report_path.read_text(encoding="utf-8")
+    assert "**Raw:**" in content
+    assert "**Baseline-adjusted (pre_score):**" in content
+    assert "disappears after adjusting for baseline covariates" in content
+    assert "Baseline Imbalance Warning" in content

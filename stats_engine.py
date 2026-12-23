@@ -22,6 +22,42 @@ MIN_GROUP_SIZE = 3
 MIN_CHI2_EXPECTED = 5.0
 SMALL_SAMPLE_TOTAL = 20
 SMALL_SAMPLE_GROUP = 10
+BASELINE_PREFIXES = ("prior_", "pre_", "baseline_")
+BASELINE_SMD_THRESHOLD = 0.25
+
+
+def _detect_baseline_covariates(df: pd.DataFrame, value_col: str) -> list[str]:
+    """Identify numeric baseline covariates named prior_*, pre_*, or baseline_*."""
+    numeric_cols = df.select_dtypes(include=["number"]).columns.tolist()
+    baselines: list[str] = []
+    for col in numeric_cols:
+        if col == value_col or _is_id_column(df, col):
+            continue
+        lower = str(col).strip().lower()
+        if lower.startswith(BASELINE_PREFIXES):
+            baselines.append(str(col))
+    return baselines
+
+
+def _detect_extreme_outliers(series: pd.Series, col_name: str) -> str | None:
+    """Detect observations beyond 3 x IQR without removing them."""
+    clean = series.dropna().astype(float)
+    if len(clean) < 4:
+        return None
+    q1 = float(clean.quantile(0.25))
+    q3 = float(clean.quantile(0.75))
+    iqr = q3 - q1
+    if iqr <= 0.0:
+        return None
+    lower = q1 - 3.0 * iqr
+    upper = q3 + 3.0 * iqr
+    n_outliers = int(((clean < lower) | (clean > upper)).sum())
+    if n_outliers > 0:
+        return (
+            f"Extreme outlier warning: {n_outliers} observation(s) in '{col_name}' "
+            "lie beyond 3 x IQR; retained in analysis (not removed)."
+        )
+    return None
 
 
 def _is_id_column(df: pd.DataFrame, col: str) -> bool:
@@ -29,6 +65,8 @@ def _is_id_column(df: pd.DataFrame, col: str) -> bool:
     lower = str(col).strip().lower()
     if lower == "id" or lower.endswith("_id") or lower.startswith("id_"):
         return True
+    if lower.startswith(BASELINE_PREFIXES):
+        return False
     series = df[col].dropna()
     if len(series) >= 10 and series.nunique() == len(series):
         if pd.api.types.is_integer_dtype(df[col]) or pd.api.types.is_object_dtype(df[col]) or pd.api.types.is_string_dtype(df[col]):
@@ -230,6 +268,71 @@ def run_two_group_test(
     }
     if small_warn:
         out["small_sample_warning"] = small_warn
+
+    outlier_warn = _detect_extreme_outliers(subset[value_col], value_col)
+    if outlier_warn:
+        out["outlier_warning"] = outlier_warn
+
+    # Baseline-imbalance check & OLS adjustment (outcome ~ group + baseline)
+    baseline_cols = _detect_baseline_covariates(df, value_col)
+    if baseline_cols:
+        imbalance_list: list[dict[str, Any]] = []
+        imbalanced_names: list[str] = []
+        for cov in baseline_cols:
+            cov_sub = df[[group_col, cov]].dropna()
+            c1 = cov_sub.loc[cov_sub[group_col].astype(str) == g1_name, cov].astype(float)
+            c2 = cov_sub.loc[cov_sub[group_col].astype(str) == g2_name, cov].astype(float)
+            if len(c1) < 2 or len(c2) < 2:
+                continue
+            cm1, cm2 = float(c1.mean()), float(c2.mean())
+            cs1, cs2 = float(c1.std(ddof=1)), float(c2.std(ddof=1))
+            c_pooled = math.sqrt(((len(c1) - 1) * cs1**2 + (len(c2) - 1) * cs2**2) / (len(c1) + len(c2) - 2))
+            smd = (cm2 - cm1) / c_pooled if c_pooled > 0 else 0.0
+            is_imb = abs(smd) > BASELINE_SMD_THRESHOLD
+            if is_imb:
+                imbalanced_names.append(f"{cov} (SMD={smd:.3f})")
+            imbalance_list.append(
+                {
+                    "column": cov,
+                    "smd": _safe_float(smd),
+                    "imbalanced": is_imb,
+                    "group_means": {g1_name: _safe_float(cm1), g2_name: _safe_float(cm2)},
+                }
+            )
+
+        if imbalance_list:
+            out["baseline_imbalance"] = imbalance_list
+        if imbalanced_names:
+            out["baseline_imbalance_warning"] = (
+                f"Baseline imbalance warning (|SMD| > {BASELINE_SMD_THRESHOLD}): "
+                + ", ".join(imbalanced_names)
+                + "."
+            )
+
+        # Fit OLS: outcome ~ group + baseline covariates
+        adj_sub = df[[group_col, value_col] + baseline_cols].dropna()
+        active_baselines = [c for c in baseline_cols if adj_sub[c].astype(float).nunique() > 1]
+        if active_baselines and len(adj_sub) > len(active_baselines) + 2:
+            y_adj = adj_sub[value_col].astype(float)
+            x_adj = pd.DataFrame(
+                {group_col: (adj_sub[group_col].astype(str) == g2_name).astype(float)},
+                index=adj_sub.index,
+            )
+            for cov in active_baselines:
+                x_adj[cov] = adj_sub[cov].astype(float)
+            x_adj = sm.add_constant(x_adj, has_constant="add")
+            adj_model = sm.OLS(y_adj, x_adj).fit()
+            adj_ci = adj_model.conf_int(alpha=0.05).loc[group_col]
+            out["baseline_adjusted"] = {
+                "covariates": active_baselines,
+                "n_total": int(adj_model.nobs),
+                "adjusted_difference": _safe_float(adj_model.params[group_col]),
+                "ci_95_low": _safe_float(adj_ci[0]),
+                "ci_95_high": _safe_float(adj_ci[1]),
+                "p_value": _safe_float(adj_model.pvalues[group_col]),
+                "r_squared": _safe_float(adj_model.rsquared),
+            }
+
     return out
 
 
@@ -303,6 +406,9 @@ def run_anova_test(
             f"Small-sample warning: n_total={n_total} (threshold {SMALL_SAMPLE_TOTAL}), "
             f"min group n={min_grp} (threshold {SMALL_SAMPLE_GROUP}); interpret with caution."
         )
+    outlier_warn = _detect_extreme_outliers(subset[value_col], value_col)
+    if outlier_warn:
+        out["outlier_warning"] = outlier_warn
     return out
 
 
@@ -345,6 +451,9 @@ def run_correlation(
         out["small_sample_warning"] = (
             f"Small-sample warning: n_total={n_total} (< {SMALL_SAMPLE_TOTAL}); interpret with caution."
         )
+    outlier_warn = _detect_extreme_outliers(x, col_x) or _detect_extreme_outliers(y, col_y)
+    if outlier_warn:
+        out["outlier_warning"] = outlier_warn
     return out
 
 
@@ -409,6 +518,9 @@ def run_ols_regression(
         out["small_sample_warning"] = (
             f"Small-sample warning: n_total={n_total} (< {SMALL_SAMPLE_TOTAL}); interpret with caution."
         )
+    outlier_warn = _detect_extreme_outliers(y, target_col)
+    if outlier_warn:
+        out["outlier_warning"] = outlier_warn
     return out
 
 
@@ -477,30 +589,39 @@ def run_chi_square(
 
 
 def apply_holm_correction(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Apply Holm-Bonferroni correction across all valid tests in results."""
-    valid_indices = [
-        i for i, r in enumerate(results)
-        if r.get("status") == "ok" and isinstance(r.get("p_value"), (int, float))
-    ]
-    m = len(valid_indices)
+    """Apply Holm-Bonferroni correction across all valid primary and adjusted tests."""
+    p_entries: list[tuple[int, str, float]] = []
+    for i, r in enumerate(results):
+        if r.get("status") != "ok":
+            continue
+        if isinstance(r.get("p_value"), (int, float)):
+            p_entries.append((i, "primary", float(r["p_value"])))
+        adj = r.get("baseline_adjusted")
+        if isinstance(adj, dict) and isinstance(adj.get("p_value"), (int, float)):
+            p_entries.append((i, "adjusted", float(adj["p_value"])))
+
+    m = len(p_entries)
     if m == 0:
         return [dict(r) for r in results]
 
-    sorted_pairs = sorted(valid_indices, key=lambda idx: float(results[idx]["p_value"]))
-    adjusted: dict[int, float] = {}
+    sorted_entries = sorted(p_entries, key=lambda item: item[2])
+    adjusted_map: dict[tuple[int, str], float] = {}
     running_max = 0.0
-    for rank, idx in enumerate(sorted_pairs):
-        raw_p = float(results[idx]["p_value"])
+    for rank, (idx, kind, raw_p) in enumerate(sorted_entries):
         adj_p = min(1.0, (m - rank) * raw_p)
         running_max = max(running_max, adj_p)
-        adjusted[idx] = running_max
+        adjusted_map[(idx, kind)] = running_max
 
     updated: list[dict[str, Any]] = []
     for i, r in enumerate(results):
         item = dict(r)
-        if i in adjusted:
-            item["holm_p_value"] = _safe_float(adjusted[i])
+        if (i, "primary") in adjusted_map:
+            item["holm_p_value"] = _safe_float(adjusted_map[(i, "primary")])
             item["exploratory"] = True
+        if (i, "adjusted") in adjusted_map and isinstance(item.get("baseline_adjusted"), dict):
+            adj_copy = dict(item["baseline_adjusted"])
+            adj_copy["holm_p_value"] = _safe_float(adjusted_map[(i, "adjusted")])
+            item["baseline_adjusted"] = adj_copy
         updated.append(item)
     return updated
 

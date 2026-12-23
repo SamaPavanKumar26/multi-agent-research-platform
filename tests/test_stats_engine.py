@@ -212,3 +212,50 @@ def test_holm_correction() -> None:
     assert corrected[1]["holm_p_value"] == pytest.approx(0.04)
     assert corrected[0]["exploratory"] is True
     assert "holm_p_value" not in corrected[2]
+
+
+def test_confounded_baseline_imbalance_and_ols_adjustment_with_holm() -> None:
+    # Treatment group starts much higher on prior_score, but treatment has ~0 true effect
+    df = pd.DataFrame(
+        {
+            "arm": ["control"] * 12 + ["treatment"] * 12,
+            "prior_score": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+            + [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41],
+            "outcome": [10.2, 10.8, 12.1, 12.9, 14.3, 14.7, 16.2, 16.8, 18.1, 18.9, 20.2, 20.8]
+            + [30.1, 31.2, 31.9, 33.1, 33.8, 35.2, 35.9, 37.1, 37.8, 39.2, 39.9, 41.1],
+        }
+    )
+    res = run_two_group_test(df, "arm", "outcome")
+    assert res["status"] == "ok"
+    # Raw difference is large and significant
+    assert res["p_value"] < 0.0001
+    # Baseline imbalance detected (|SMD| > 0.25)
+    assert "baseline_imbalance_warning" in res
+    assert res["baseline_imbalance"][0]["column"] == "prior_score"
+    assert res["baseline_imbalance"][0]["imbalanced"] is True
+    assert abs(res["baseline_imbalance"][0]["smd"]) > 0.25
+    # Adjusted OLS difference disappears (near 0, p >= 0.05)
+    adj = res["baseline_adjusted"]
+    assert abs(adj["adjusted_difference"]) < 1.0
+    assert adj["p_value"] >= 0.05
+    assert adj["ci_95_low"] < 0.0 < adj["ci_95_high"]
+
+    # Both primary and adjusted p-values are included in Holm correction
+    corrected = apply_holm_correction([res])
+    assert corrected[0]["holm_p_value"] == pytest.approx(min(1.0, 2 * res["p_value"]))
+    assert corrected[0]["baseline_adjusted"]["holm_p_value"] == pytest.approx(adj["p_value"])
+
+
+def test_extreme_outlier_warning_retains_rows() -> None:
+    df = pd.DataFrame(
+        {
+            "arm": ["a"] * 10 + ["b"] * 10,
+            "val": [10, 11, 10, 11, 10, 11, 10, 11, 10, 11]
+            + [20, 21, 20, 21, 20, 21, 20, 21, 20, 500],
+        }
+    )
+    res = run_two_group_test(df, "arm", "val")
+    assert res["status"] == "ok"
+    assert res["n_total"] == 20  # Outlier retained, not removed
+    assert "outlier_warning" in res
+    assert "3 x IQR" in res["outlier_warning"]
